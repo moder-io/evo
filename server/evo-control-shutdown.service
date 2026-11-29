@@ -1,0 +1,6 @@
+[Unit]
+Description=EVO Watch requested CasaOS shutdown
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl poweroff

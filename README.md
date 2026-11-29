@@ -1,0 +1,174 @@
+# EVO OS
+
+EVO OS **1.1-dev** conecta un reloj ESP32-S3, un móvil Android, un PC Windows y un servidor
+CasaOS en una red local. El reloj concentra la interacción. Mobile lo configura por Bluetooth
+y presenta su estado. El reloj consulta la telemetría y envía acciones a Desktop y Server por
+Wi-Fi. EVO funciona sin cuenta ni servicios en la nube.
+
+## Componentes
+
+| Componente | Código | Función |
+| --- | --- | --- |
+| Watch | [Firmware Arduino](examples/arduino/Smartwatch_EVO/) | Esferas, RTC, batería, temporizador, cronómetro y panel de control |
+| Mobile | [Proyecto Android](android/EvoWatch/) | Emparejamiento, configuración y estado por BLE |
+| Desktop | [Aplicación Windows](desktop_agent/) | GUI, bandeja, telemetría, multimedia, presentaciones y aplicaciones permitidas |
+| Server | [Servicio Linux](server/) | Métricas CasaOS, salud de servicios, alertas y control opcional |
+| Tooling | [Validación y empaquetado](tools/) | Versiones, contratos, pruebas y artefactos de release |
+
+## Watch
+
+La placa objetivo es Waveshare ESP32-S3 Touch AMOLED 2.06 con pantalla CO5300 de 410 × 502,
+touch FT3168, RTC PCF85063 y PMIC AXP2101. Las librerías del firmware están en
+[`examples/arduino/libraries`](examples/arduino/libraries/).
+
+Compila con Arduino CLI 1.5.1 y Arduino-ESP32 3.3.11 desde la raíz del repositorio.
+
+```sh
+arduino-cli compile --build-path .build/Smartwatch_EVO --jobs 1 --fqbn esp32:esp32:waveshare_esp32_s3_touch_amoled_206 --board-options PartitionScheme=max_app_32MB --libraries examples/arduino/libraries examples/arduino/Smartwatch_EVO
+```
+
+Para cargar el firmware, consulta el puerto con `arduino-cli board list` y sustituye
+`PUERTO_DEL_RELOJ` en el comando. Usa la misma definición de placa y partición que en el build.
+
+```sh
+arduino-cli upload -p PUERTO_DEL_RELOJ --fqbn esp32:esp32:waveshare_esp32_s3_touch_amoled_206 --board-options PartitionScheme=max_app_32MB --input-dir .build/Smartwatch_EVO examples/arduino/Smartwatch_EVO
+```
+
+Después de cargar, reactiva Bluetooth en la pantalla Conexión del reloj y reconecta Mobile.
+Los ajustes de pantalla, Wi-Fi y servicios se conservan en NVS cuando se mantiene la partición
+y se evita borrar la flash. El firmware consulta HTTP fuera del renderizado y reduce la actividad
+de la pantalla y el Wi-Fi cuando el reloj permanece apagado.
+
+## Mobile
+
+Instala JDK 17 y Android SDK 35. La app requiere Android 8.0 o posterior. Desde `android/EvoWatch` ejecuta lo siguiente en Linux o macOS.
+En Windows, usa `.\gradlew.bat` en lugar de `./gradlew`.
+
+```sh
+./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
+```
+
+Los APK quedan en `app/build/outputs/apk/`. Instala el APK debug en un teléfono Android, habilita
+Bluetooth en el reloj y sigue el emparejamiento con el PIN que muestra Watch. En Mobile puedes
+configurar Wi-Fi, hora, pantalla y las URL HTTP LAN de Desktop y Server. El puerto habitual
+es 9443 para Desktop y 8443 para Server. Las credenciales se introducen en Mobile y viajan al
+reloj por BLE. Si Watch conserva una URL HTTPS antigua, vuelve a guardar su URL HTTP desde
+Mobile. En Server, dejar vacíos los campos de token conserva los valores existentes.
+
+## Desktop
+
+En Windows, ejecuta desde la raíz:
+
+```powershell
+python -m pip install -r desktop_agent/requirements-desktop.txt
+python -m unittest discover -s desktop_agent -p "test_*.py"
+.\desktop_agent\build_evo_desktop.ps1
+```
+
+Abre el EXE de `desktop_agent/dist`. El asistente guarda la configuración y genera los tokens
+en `%LOCALAPPDATA%\EVO Desktop`. Configura los permisos y la lista de aplicaciones en la GUI.
+Usa la IPv4 LAN del PC en Mobile y limita TCP 9443 al perfil Private y a `LocalSubnet`.
+`desktop_agent/tools/install_evo_desktop_firewall.ps1` instala esa regla en Windows.
+`desktop_agent/build_evo_desktop_installer.ps1` genera el instalador con Inno Setup 6.
+
+`tools/validate_evo_pc.ps1` comprueba la respuesta 401 sin credenciales, la lectura autenticada
+y los campos de telemetría. Recibe la ruta al archivo de token mediante `-ReadTokenFile`.
+
+## Server
+
+La API usa Python 3 y systemd. El ejemplo de CasaOS usa la cuenta de sistema `evo-stats` y
+`/DATA/AppData/evo-stats`. Ejecuta desde la raíz en el host:
+
+```sh
+getent passwd evo-stats || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin evo-stats
+sudo install -d -m 0755 /DATA/AppData/evo-stats
+sudo install -d -m 0700 -o evo-stats -g evo-stats /DATA/AppData/evo-stats/secrets
+sudo install -m 0644 server/evo_stats_server.py /DATA/AppData/evo-stats/
+sudo install -m 0644 server/evo-stats.service /etc/systemd/system/
+```
+
+Crea `secrets/api-token` y `secrets/control-token` dentro del directorio de despliegue con
+valores aleatorios distintos de al menos 32 caracteres, propietario `evo-stats` y modo `0600`.
+Restringe TCP 8443 a tu LAN y activa el servicio con `sudo systemctl daemon-reload` seguido de
+`sudo systemctl enable --now evo-stats.service`. En Mobile, configura la URL real del servidor
+y la ruta `/api/v1/stats`.
+
+Para habilitar reinicio y apagado, instala las dos unidades `server/evo-control-*.service` en
+`/etc/systemd/system/` y la regla `server/evo-control-systemd.rules` en
+`/etc/polkit-1/rules.d/60-evo-control-systemd.rules`, ambas con propietario root y modo 0644.
+Recarga systemd. Si usas otra cuenta, ajusta la unidad, la regla y los permisos de los tokens.
+Para actualizar, guarda una copia local del servicio desplegado, sustituye el código y verifica
+el servicio con una lectura autenticada antes de dar por terminada la actualización.
+
+## Protocolo y seguridad
+
+Mobile usa BLE GATT con LE Secure Connections, MITM y bonding. Serializa las escrituras GATT
+y vacía la cola tras un error o una desconexión. Watch y Mobile solicitan MTU 517.
+`SERVER_REFRESH` inicia la consulta asíncrona y Watch emite un `SERVER_STATUS` específico al
+completarla. `PC_REFRESH` y `PC_STATUS` cumplen una función equivalente para Desktop.
+
+`STATUS` envía campos `CLAVE=VALOR` separados por punto y coma. Excluye URLs, contraseñas y tokens.
+La configuración de Wi-Fi usa `SET_WIFI_SSID_B64` y `SET_WIFI_PASSWORD_B64`, seguidos de
+`APPLY_WIFI`. Base64 delimita los datos y BLE protege su transporte. El contrato de mensajes
+vive en [Mobile](android/EvoWatch/app/src/main/java/com/evowatch/app/protocol/EvoProtocol.kt) y
+[Watch](examples/arduino/Smartwatch_EVO/connectivity_service.cpp).
+
+| Destino | Método y ruta | Credencial |
+| --- | --- | --- |
+| Server | `GET /api/v1/stats` | Lectura |
+| Server | `POST /api/v1/alerts/<id>/ack` | Control |
+| Server | `POST /api/v1/control/reboot`, `POST /api/v1/control/shutdown` | Control, permiso local y confirmación |
+| Desktop | `GET /api/v1/status`, `GET /api/v1/device` | Lectura |
+| Desktop | `POST /api/v1/action/<acción>` | Control y permiso local |
+
+Las APIs usan `schema: 1` y `Authorization: Bearer <token>`. En el formato canónico,
+`capabilities` pertenece a la raíz. Server publica `metrics`, `system` y alertas con tiempos
+Unix. Desktop publica `telemetry`. Watch puede conservar el último resultado válido en RAM
+y marcarlo como antiguo. Las acciones de reinicio y apagado usan además
+`X-EVO-Confirm: hold-1800ms`.
+
+HTTP LAN carece de TLS. Mantén los listeners y tokens dentro de una LAN de confianza, sin
+publicar los puertos ni redirigirlos desde Internet. Mobile carece de permiso de Internet y
+las acciones remotas son tipadas. Reporta vulnerabilidades en privado desde la pestaña
+**Security** cuando el repositorio esté publicado. Sanea los logs antes de compartirlos.
+
+## Pruebas y publicación
+
+Usa Python 3.10 o posterior desde la raíz:
+
+```sh
+python tools/check_quality_gates.py
+python tools/test_watch_protocol_contract.py
+python -m unittest discover -s server -p 'test_*.py'
+```
+
+[GitHub Actions](.github/workflows/ci.yml) prepara esas comprobaciones en Linux y la suite de
+Desktop en Windows. Para validar la integración física, empareja Mobile y Watch, aprovisiona
+Wi-Fi, solicita un refresco de CasaOS y confirma que CPU, memoria, disco, temperatura y uptime
+llegan completos a Mobile. Las pruebas automáticas simulan las acciones de energía.
+
+`VERSION` es la referencia del producto. `tools/package_release.ps1` crea el paquete de código
+mediante `git archive` desde una revisión explícita. Los APK, EXE y firmware compilado se
+distribuyen como artefactos de release. Para firmar Android, define `EVO_RELEASE_STORE_FILE`,
+`EVO_RELEASE_STORE_PASSWORD`, `EVO_RELEASE_KEY_ALIAS` y `EVO_RELEASE_KEY_PASSWORD` en tu entorno
+o propiedades Gradle locales y conserva el keystore fuera del repositorio.
+
+## Licencias y procedencia
+
+El código propio usa [Apache-2.0](LICENSE), salvo aviso específico. Las dependencias conservan
+sus textos y avisos originales. La distribución combinada incluye otras licencias.
+
+| Componente | Versión y licencia principal |
+| --- | --- |
+| [Soporte de placa Waveshare y referencias de hardware](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.06) | Base de placa bajo Apache-2.0 salvo aviso específico |
+| [LVGL](https://github.com/lvgl/lvgl) | 9.3.0, MIT y avisos internos |
+| [Arduino_GFX](https://github.com/moononournation/Arduino_GFX/tree/v1.6.0) | 1.6.0, BSD-2-Clause y avisos de fuentes |
+| [Arduino_DriveBus](https://github.com/Xk-w/Arduino_DriveBus) | 1.0.1, GPL-3.0 |
+| [XPowersLib](https://github.com/lewisxhe/XPowersLib) | 0.3.0, MIT |
+| [SensorLib](https://github.com/lewisxhe/SensorsLib) | 0.3.1, MIT |
+
+Arduino_DriveBus forma parte del firmware enlazado. Los paquetes de firmware deben respetar las
+obligaciones que correspondan a GPL-3.0 y a las demás dependencias. AndroidX y Compose usan
+Apache-2.0. Desktop usa PyInstaller con su excepción de distribución, pystray bajo LGPL-3.0 y
+Pillow bajo sus avisos MIT-CMU/HPND. Consulta las licencias de las versiones realmente incluidas
+antes de distribuir binarios.

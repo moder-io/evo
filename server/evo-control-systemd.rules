@@ -1,0 +1,16 @@
+// Install as /etc/polkit-1/rules.d/60-evo-control-systemd.rules, owned by root.
+// Permit the unprivileged evo-stats account to start only the two fixed units.
+polkit.addRule(function(action, subject) {
+    if (subject.user != "evo-stats" ||
+        action.id != "org.freedesktop.systemd1.manage-units" ||
+        action.lookup("verb") != "start") {
+        return polkit.Result.NOT_HANDLED;
+    }
+
+    var unit = action.lookup("unit");
+    if (unit == "evo-control-reboot.service" ||
+        unit == "evo-control-shutdown.service") {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

@@ -1,0 +1,7 @@
+# Keep source checkouts consistent across operating systems.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Preserve the exact content of third-party sources and assets.
+examples/arduino/libraries/** -text !eol

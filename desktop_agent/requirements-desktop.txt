@@ -1,0 +1,5 @@
+# Build-time dependencies only. The packaged executable embeds them; end users
+# never install Python or these packages.
+pyinstaller>=6.10,<7
+pystray>=0.19,<1
+pillow>=10,<12

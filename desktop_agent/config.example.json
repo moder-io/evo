@@ -1,0 +1,10 @@
+{
+  "device_id": "pc-principal",
+  "display_name": "PC PRINCIPAL",
+  "system_actions_enabled": false,
+  "apps": {
+    "browser": {"path": "C:\\Program Files\\Mozilla Firefox\\firefox.exe"},
+    "spotify": {"path": "C:\\Users\\USER\\AppData\\Roaming\\Spotify\\Spotify.exe"},
+    "powerpoint": {"path": "C:\\Program Files\\Microsoft Office\\root\\Office16\\POWERPNT.EXE"}
+  }
+}
