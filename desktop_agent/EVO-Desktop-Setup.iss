@@ -1,5 +1,5 @@
 #define MyAppName "EVO Desktop"
-#define MyAppVersion "1.1.0-dev"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "EVO"
 #define MyAppExeName "EVO Desktop.exe"
 

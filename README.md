@@ -1,6 +1,6 @@
 # EVO OS
 
-EVO OS **1.1-dev** conecta un reloj ESP32-S3, un móvil Android, un PC Windows y un servidor
+EVO OS **1.1.0** conecta un reloj ESP32-S3, un móvil Android, un PC Windows y un servidor
 Debian en una red local. El reloj concentra la interacción. Mobile lo configura por Bluetooth
 y presenta su estado. El reloj consulta la telemetría y envía acciones a Desktop y Server por
 Wi-Fi. EVO funciona sin cuenta ni servicios en la nube.
@@ -104,6 +104,20 @@ Recarga systemd. Si usas otra cuenta, ajusta la unidad, la regla y los permisos 
 Para actualizar, guarda una copia local del servicio desplegado, sustituye el código y verifica
 el servicio con una lectura autenticada antes de dar por terminada la actualización.
 
+## Diagnóstico de conexión
+
+Desde un equipo en la misma LAN, ejecuta estas comprobaciones según el agente configurado.
+Sustituye las direcciones de ejemplo y la ruta al archivo de token de lectura.
+
+```sh
+python tools/evo_status.py desktop http://192.168.1.20:9443 --token-file ruta/al/token-de-lectura
+python tools/evo_status.py server http://192.168.1.21:8443 --token-file ruta/al/token-de-lectura --json
+```
+
+El diagnóstico comprueba que el agente rechaza lecturas anónimas y devuelve telemetría en
+`schema: 1` con el token de lectura. Con `--json` imprime la respuesta completa para revisar
+métricas o integrarla en scripts. Un fallo devuelve un código de salida distinto de cero.
+
 ## Protocolo y seguridad
 
 Mobile usa BLE GATT con LE Secure Connections, MITM y bonding. Serializa las escrituras GATT
@@ -143,6 +157,7 @@ Usa Python 3.10 o posterior desde la raíz:
 ```sh
 python tools/check_quality_gates.py
 python tools/test_watch_protocol_contract.py
+python tools/test_evo_status.py
 python -m unittest discover -s server -p 'test_*.py'
 ```
 
@@ -151,18 +166,8 @@ Desktop en Windows. Para validar la integración física, empareja Mobile y Watc
 Wi-Fi, solicita un refresco del servidor Debian y confirma que CPU, memoria, disco, temperatura y uptime
 llegan completos a Mobile. Las pruebas automáticas simulan las acciones de energía.
 
-`VERSION` es la referencia del producto. `tools/package_release.ps1` crea el paquete de código
-mediante `git archive` desde una revisión explícita. Los APK, EXE y firmware compilado se
-distribuyen como artefactos de release. Para firmar Android, define `EVO_RELEASE_STORE_FILE`,
-`EVO_RELEASE_STORE_PASSWORD`, `EVO_RELEASE_KEY_ALIAS` y `EVO_RELEASE_KEY_PASSWORD` en tu entorno
-o propiedades Gradle locales y conserva el keystore fuera del repositorio.
-
-El workflow manual **Empaquetado de apps EVO** genera y prueba el APK de Mobile y el EXE
-portable de Desktop. Para ejecutarlo en GitHub Actions, configura los secretos
-`EVO_RELEASE_KEYSTORE_BASE64` (keystore codificado en Base64), `EVO_RELEASE_STORE_PASSWORD`
-y `EVO_RELEASE_KEY_PASSWORD`. El alias del workflow es `evo-mobile`. Conserva la misma clave
-para que Android pueda instalar actualizaciones sobre el APK publicado. Descarga los artefactos
-de la ejecución y adjúntalos al release de la versión indicada en `VERSION`.
+El [procedimiento de publicación](docs/publicacion.md) cubre el empaquetado, la firma de
+Mobile y la verificación de artefactos.
 
 ## Licencias y procedencia
 

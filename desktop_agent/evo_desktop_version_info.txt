@@ -16,11 +16,11 @@ VSVersionInfo(
         [
           StringStruct('CompanyName', 'EVO'),
           StringStruct('FileDescription', 'EVO Desktop'),
-          StringStruct('FileVersion', '1.1.0-dev'),
+          StringStruct('FileVersion', '1.1.0'),
           StringStruct('InternalName', 'EVO Desktop'),
           StringStruct('OriginalFilename', 'EVO Desktop.exe'),
           StringStruct('ProductName', 'EVO OS'),
-          StringStruct('ProductVersion', '1.1.0-dev'),
+          StringStruct('ProductVersion', '1.1.0'),
         ],
       )
     ]),

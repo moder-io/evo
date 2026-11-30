@@ -1,0 +1,91 @@
+"""Comprueba una instalación local de EVO Desktop o Server."""
+
+import argparse
+import http.client
+import json
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+ENDPOINTS = {
+    "desktop": ("/api/v1/status", "pc", "telemetry", dict),
+    "server": ("/api/v1/stats", "server", "metrics", list),
+}
+MAX_RESPONSE_BYTES = 64 * 1024
+
+
+def check_status(component, url, token):
+    target = urlsplit(url)
+    if (
+        target.scheme != "http" or not target.hostname
+        or target.username is not None or target.password is not None
+        or target.path not in ("", "/") or target.query or target.fragment
+    ):
+        raise ValueError("indica una URL base HTTP como http://192.168.1.10:8443")
+    if not token or not all(33 <= ord(character) <= 126 for character in token):
+        raise ValueError("el archivo debe contener un token de lectura válido")
+
+    path, device_type, telemetry_key, telemetry_type = ENDPOINTS[component]
+    connection = http.client.HTTPConnection(target.hostname, target.port, timeout=5)
+    try:
+        connection.request("GET", path)
+        with connection.getresponse() as response:
+            if response.status != 401:
+                raise ValueError("la lectura sin credenciales debe devolver HTTP 401")
+    finally:
+        connection.close()
+
+    try:
+        connection.request("GET", path, headers={"Authorization": f"Bearer {token}"})
+        with connection.getresponse() as response:
+            if response.status != 200:
+                raise ValueError(f"la lectura autenticada devolvió HTTP {response.status}")
+            body = response.read(MAX_RESPONSE_BYTES + 1)
+    finally:
+        connection.close()
+
+    if len(body) > MAX_RESPONSE_BYTES:
+        raise ValueError("la respuesta supera el límite de 64 KiB")
+    payload = json.loads(body)
+    if (
+        not isinstance(payload, dict) or type(payload.get("schema")) is not int
+        or payload["schema"] != 1 or not isinstance(payload.get("device"), dict)
+        or payload["device"].get("type") != device_type
+        or not isinstance(payload.get(telemetry_key), telemetry_type)
+    ):
+        raise ValueError(f"la respuesta no coincide con el esquema 1 de {component}")
+    return payload
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("component", choices=ENDPOINTS)
+    parser.add_argument("url", help="URL base del agente en la LAN")
+    parser.add_argument("--token-file", type=Path, required=True, help="archivo de token de lectura")
+    parser.add_argument("--json", action="store_true", help="imprime la telemetría completa en JSON")
+    args = parser.parse_args()
+
+    try:
+        token = args.token_file.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError):
+        parser.exit(1, "EVO: no se pudo leer el archivo de token\n")
+
+    try:
+        payload = check_status(args.component, args.url, token)
+    except (UnicodeError, json.JSONDecodeError):
+        parser.exit(1, "EVO: la respuesta no contiene JSON válido\n")
+    except (OSError, http.client.HTTPException):
+        parser.exit(1, "EVO: no se pudo completar la conexión HTTP con el agente\n")
+    except ValueError as error:
+        parser.exit(1, f"EVO: {error}\n")
+
+    if args.json:
+        json.dump(payload, sys.stdout)
+        print()
+    else:
+        print(f"EVO {args.component}: HTTP 401 sin token, HTTP 200 autenticado, esquema 1")
+
+
+if __name__ == "__main__":
+    main()
