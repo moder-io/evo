@@ -1,0 +1,65 @@
+name: Empaquetado de apps EVO
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Instalar Android SDK 35
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Probar Mobile
+        working-directory: android/EvoWatch
+        run: ./gradlew testDebugUnitTest lintDebug
+      - name: Compilar y verificar el APK firmado
+        working-directory: android/EvoWatch
+        env:
+          EVO_RELEASE_KEYSTORE_BASE64: ${{ secrets.EVO_RELEASE_KEYSTORE_BASE64 }}
+          EVO_RELEASE_STORE_PASSWORD: ${{ secrets.EVO_RELEASE_STORE_PASSWORD }}
+          EVO_RELEASE_KEY_PASSWORD: ${{ secrets.EVO_RELEASE_KEY_PASSWORD }}
+          EVO_RELEASE_KEY_ALIAS: evo-mobile
+        run: |
+          test -n "$EVO_RELEASE_KEYSTORE_BASE64"
+          test -n "$EVO_RELEASE_STORE_PASSWORD"
+          test -n "$EVO_RELEASE_KEY_PASSWORD"
+          export EVO_RELEASE_STORE_FILE="$RUNNER_TEMP/evo-mobile.p12"
+          trap 'rm -f "$EVO_RELEASE_STORE_FILE"' EXIT
+          printf '%s' "$EVO_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$EVO_RELEASE_STORE_FILE"
+          unset EVO_RELEASE_KEYSTORE_BASE64
+          ./gradlew --no-daemon assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
+          cp "$apk" "$RUNNER_TEMP/EvoWatch.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EVO-Mobile
+          path: ${{ runner.temp }}/EvoWatch.apk
+          if-no-files-found: error
+
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r desktop_agent/requirements-desktop.txt
+      - run: python -m unittest discover -s desktop_agent -p 'test_*.py'
+      - run: .\desktop_agent\build_evo_desktop.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EVO-Desktop
+          path: desktop_agent/dist/EVO Desktop.exe
+          if-no-files-found: error

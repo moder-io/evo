@@ -157,6 +157,13 @@ distribuyen como artefactos de release. Para firmar Android, define `EVO_RELEASE
 `EVO_RELEASE_STORE_PASSWORD`, `EVO_RELEASE_KEY_ALIAS` y `EVO_RELEASE_KEY_PASSWORD` en tu entorno
 o propiedades Gradle locales y conserva el keystore fuera del repositorio.
 
+El workflow manual **Empaquetado de apps EVO** genera y prueba el APK de Mobile y el EXE
+portable de Desktop. Para ejecutarlo en GitHub Actions, configura los secretos
+`EVO_RELEASE_KEYSTORE_BASE64` (keystore codificado en Base64), `EVO_RELEASE_STORE_PASSWORD`
+y `EVO_RELEASE_KEY_PASSWORD`. El alias del workflow es `evo-mobile`. Conserva la misma clave
+para que Android pueda instalar actualizaciones sobre el APK publicado. Descarga los artefactos
+de la ejecución y adjúntalos al release de la versión indicada en `VERSION`.
+
 ## Licencias y procedencia
 
 El código propio usa [Apache-2.0](LICENSE), salvo aviso específico. Las dependencias conservan
