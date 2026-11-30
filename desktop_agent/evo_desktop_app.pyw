@@ -280,7 +280,7 @@ class EvoDesktopApp:
             ("pc", "PC LOCAL", ACCENT),
             ("watch", "EVO WATCH", MUTED),
             ("mobile", "EVO MOBILE", MUTED),
-            ("server", "EVO SERVER / CASAOS", MUTED),
+            ("server", "EVO SERVER", MUTED),
         )
         for row, (key, name, color) in enumerate(rows):
             card = self._card(page, name, 0, row)

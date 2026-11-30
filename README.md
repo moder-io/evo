@@ -1,7 +1,7 @@
 # EVO OS
 
 EVO OS **1.1-dev** conecta un reloj ESP32-S3, un móvil Android, un PC Windows y un servidor
-CasaOS en una red local. El reloj concentra la interacción. Mobile lo configura por Bluetooth
+Debian en una red local. El reloj concentra la interacción. Mobile lo configura por Bluetooth
 y presenta su estado. El reloj consulta la telemetría y envía acciones a Desktop y Server por
 Wi-Fi. EVO funciona sin cuenta ni servicios en la nube.
 
@@ -12,7 +12,7 @@ Wi-Fi. EVO funciona sin cuenta ni servicios en la nube.
 | Watch | [Firmware Arduino](examples/arduino/Smartwatch_EVO/) | Esferas, RTC, batería, temporizador, cronómetro y panel de control |
 | Mobile | [Proyecto Android](android/EvoWatch/) | Emparejamiento, configuración y estado por BLE |
 | Desktop | [Aplicación Windows](desktop_agent/) | GUI, bandeja, telemetría, multimedia, presentaciones y aplicaciones permitidas |
-| Server | [Servicio Linux](server/) | Métricas CasaOS, salud de servicios, alertas y control opcional |
+| Server | [Servicio Debian](server/) | Métricas del sistema, estado de EVO, alertas y control opcional |
 | Tooling | [Validación y empaquetado](tools/) | Versiones, contratos, pruebas y artefactos de release |
 
 ## Watch
@@ -76,19 +76,23 @@ y los campos de telemetría. Recibe la ruta al archivo de token mediante `-ReadT
 
 ## Server
 
-La API usa Python 3 y systemd. El ejemplo de CasaOS usa la cuenta de sistema `evo-stats` y
-`/DATA/AppData/evo-stats`. Ejecuta desde la raíz en el host:
+La API usa Python 3 y systemd en Debian. Mide CPU, memoria, el sistema de archivos raíz (`/`),
+red y tiempo de actividad. Publica la temperatura cuando encuentra un sensor compatible y
+supervisa `evo-stats.service` para evaluar la salud del agente. Ejecuta desde la raíz del
+repositorio en el servidor:
 
 ```sh
 getent passwd evo-stats || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin evo-stats
-sudo install -d -m 0755 /DATA/AppData/evo-stats
-sudo install -d -m 0700 -o evo-stats -g evo-stats /DATA/AppData/evo-stats/secrets
-sudo install -m 0644 server/evo_stats_server.py /DATA/AppData/evo-stats/
+sudo install -d -m 0755 /usr/local/lib/evo-stats
+sudo install -d -m 0750 -o root -g evo-stats /etc/evo-stats
+sudo install -m 0644 server/evo_stats_server.py /usr/local/lib/evo-stats/
 sudo install -m 0644 server/evo-stats.service /etc/systemd/system/
 ```
 
-Crea `secrets/api-token` y `secrets/control-token` dentro del directorio de despliegue con
-valores aleatorios distintos de al menos 32 caracteres, propietario `evo-stats` y modo `0600`.
+Guarda dos valores aleatorios distintos de al menos 32 caracteres en
+`/etc/evo-stats/api-token` y `/etc/evo-stats/control-token`. Asigna los archivos a
+`root:evo-stats` con modo `0640`. Si actualizas una instalación anterior, conserva los
+valores existentes en las nuevas rutas para que el reloj siga autenticándose.
 Restringe TCP 8443 a tu LAN y activa el servicio con `sudo systemctl daemon-reload` seguido de
 `sudo systemctl enable --now evo-stats.service`. En Mobile, configura la URL real del servidor
 y la ruta `/api/v1/stats`.
@@ -124,8 +128,8 @@ vive en [Mobile](android/EvoWatch/app/src/main/java/com/evowatch/app/protocol/Ev
 Las APIs usan `schema: 1` y `Authorization: Bearer <token>`. En el formato canónico,
 `capabilities` pertenece a la raíz. Server publica `metrics`, `system` y alertas con tiempos
 Unix. Desktop publica `telemetry`. Watch puede conservar el último resultado válido en RAM
-y marcarlo como antiguo. Las acciones de reinicio y apagado usan además
-`X-EVO-Confirm: hold-1800ms`.
+y marcarlo como antiguo. Desktop exige además `X-EVO-Confirm: hold-1800ms` para reinicio y
+apagado. Watch pide una confirmación mantenida antes de enviar estas acciones a Server.
 
 HTTP LAN carece de TLS. Mantén los listeners y tokens dentro de una LAN de confianza, sin
 publicar los puertos ni redirigirlos desde Internet. Mobile carece de permiso de Internet y
@@ -144,7 +148,7 @@ python -m unittest discover -s server -p 'test_*.py'
 
 [GitHub Actions](.github/workflows/ci.yml) prepara esas comprobaciones en Linux y la suite de
 Desktop en Windows. Para validar la integración física, empareja Mobile y Watch, aprovisiona
-Wi-Fi, solicita un refresco de CasaOS y confirma que CPU, memoria, disco, temperatura y uptime
+Wi-Fi, solicita un refresco del servidor Debian y confirma que CPU, memoria, disco, temperatura y uptime
 llegan completos a Mobile. Las pruebas automáticas simulan las acciones de energía.
 
 `VERSION` es la referencia del producto. `tools/package_release.ps1` crea el paquete de código

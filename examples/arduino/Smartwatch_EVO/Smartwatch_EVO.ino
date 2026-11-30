@@ -158,7 +158,7 @@ void dumpPowerDiagnosticHistory(bool sessionOnly, bool markAutomatic) {
     USBSerial.printf(
         "POWER_DIAG_HISTORY_SAMPLE SEQ=%lu UPTIME=%lu BATTERY_PERCENT=%u "
         "BATTERY_MV=%u CHARGING=%u VBUS_PRESENT=%u DISPLAY=%s WIFI=%s BLE=%s "
-        "CASAOS_ACTIVE=%u CASAOS_INTERVAL_MIN=%u CASAOS_STATE=%s FREE_HEAP=%lu\n",
+        "SERVER_ACTIVE=%u SERVER_INTERVAL_MIN=%u SERVER_STATE=%s FREE_HEAP=%lu\n",
         static_cast<unsigned long>(sample.sequence),
         static_cast<unsigned long>(sample.uptimeSeconds), sample.batteryPercent,
         sample.batteryMillivolts, sample.charging, sample.vbusPresent,

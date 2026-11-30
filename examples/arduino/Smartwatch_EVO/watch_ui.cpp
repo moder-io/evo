@@ -222,7 +222,7 @@ void WatchUi::createClockPage(lv_obj_t *root) {
   lv_obj_set_style_bg_color(accentLine, lv_color_hex(kAccent), 0);
   lv_obj_align(accentLine, LV_ALIGN_TOP_MID, 0, 388);
   serverFaceStateLabel = createLabel(page, &lv_font_montserrat_16, kAccent, 350);
-  lv_label_set_text(serverFaceStateLabel, "CASAOS  --");
+  lv_label_set_text(serverFaceStateLabel, "SERVER  --");
   lv_obj_align(serverFaceStateLabel, LV_ALIGN_TOP_MID, 0, 166);
   lv_obj_add_flag(serverFaceStateLabel, LV_OBJ_FLAG_HIDDEN);
   const char *metricNames[] = {"CPU", "TEMP", "RAM", "DISCO"};
@@ -306,7 +306,7 @@ void WatchUi::createMenuPage(lv_obj_t *root) {
   struct MenuItem { const char *label; const char *description; Page destination; };
   constexpr MenuItem items[] = {
       {"PC", "PC principal", Page::Pc},
-      {"SERVIDOR", "CasaOS y metricas", Page::Server},
+      {"SERVIDOR", "Metricas del servidor", Page::Server},
       {"TEMPORIZADOR", "Cuenta atras", Page::Timer},
       {"CRONOMETRO", "Tiempo transcurrido", Page::Stopwatch},
       {"PANTALLA", "Brillo y apagado", Page::Settings},
@@ -625,7 +625,7 @@ void WatchUi::createServerPage(lv_obj_t *root) {
   lv_obj_clear_flag(content, LV_OBJ_FLAG_SCROLL_CHAIN);
 
   serverStateLabel = createLabel(content, &lv_font_montserrat_20, kAccent, 350);
-  lv_label_set_text(serverStateLabel, "CASAOS  --");
+  lv_label_set_text(serverStateLabel, "SERVER  --");
   lv_obj_align(serverStateLabel, LV_ALIGN_TOP_MID, 0, 12);
   serverMessageLabel = createLabel(content, &lv_font_montserrat_16, kMuted, 350);
   lv_label_set_long_mode(serverMessageLabel, LV_LABEL_LONG_WRAP);
@@ -1187,7 +1187,7 @@ void WatchUi::serverControlEvent(lv_event_t *event) {
     ui->serverControlHoldStartedAt = 0;
     lv_label_set_text(ui->serverControlDialogTitle,
                       ui->serverControlAction == ServerControlAction::Reboot ?
-                      "REINICIAR CASAOS" : "APAGAR CASAOS");
+                      "REINICIAR SERVER" : "APAGAR SERVER");
     lv_label_set_text(ui->serverControlConfirmLabel,
                       ui->serverControlAction == ServerControlAction::Reboot ?
                       "MANTÉN PARA REINICIAR" : "MANTÉN PARA APAGAR");
@@ -1422,7 +1422,7 @@ void WatchUi::updateServer() {
   } else if (data.controlState == ServerControlState::ShuttingDown) {
     state = "APAGANDO..."; stateColor = 0xFF8797;
   }
-  lv_label_set_text_fmt(serverStateLabel, "CASAOS  %s", state);
+  lv_label_set_text_fmt(serverStateLabel, "SERVER  %s", state);
   if (lv_obj_t *detail = menuDetail(Page::Server)) {
     const bool attention = data.stats.available && strcmp(data.stats.health, "attention") == 0;
     if (data.state == ServerState::Online && data.stats.available) {
@@ -1471,7 +1471,7 @@ void WatchUi::updateServer() {
              static_cast<unsigned long>(hours));
   }
   if (serverFaceStateLabel) {
-    lv_label_set_text_fmt(serverFaceStateLabel, "CASAOS  %s",
+    lv_label_set_text_fmt(serverFaceStateLabel, "SERVER  %s",
                           data.state == ServerState::Online ? "ONLINE" :
                           data.state == ServerState::Stale ? "ANTIGUO" : "--");
     snprintf(metricText, sizeof(metricText), "%.0f %% %s", data.stats.cpuPercent,

@@ -11,8 +11,9 @@ La documentación de uso, compilación, despliegue, protocolo y licencias está 
 - Separa las operaciones de red de LVGL y mantén el acceso a LVGL en el contexto principal.
 - Mobile vive en `android/EvoWatch`. Usa BLE autenticado y carece de permiso Internet.
   Mantén la cola GATT serializada y comprueba emisores y consumidores al cambiar mensajes.
-- Desktop y Server viven en `desktop_agent` y `server`. Mantén `schema: 1` compatible,
-  tokens de lectura y control separados y acciones tipadas con permisos locales.
+- Desktop vive en `desktop_agent` y Server en `server`. Server apunta a Debian con systemd
+  y supervisa su propia unidad. Mantén `schema: 1` compatible, tokens de lectura y control
+  separados y acciones tipadas con permisos locales.
 - Conserva las licencias, cabeceras y recursos de terceros de `examples/arduino/libraries`.
   Mantén credenciales, direcciones personales, artefactos y copias locales fuera de Git.
 

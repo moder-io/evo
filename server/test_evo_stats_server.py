@@ -36,15 +36,15 @@ class StatsPayloadTest(unittest.TestCase):
     def test_alert_severity_context_and_stable_creation_time(self):
         store = evo_stats_server.AlertStore(clock=lambda: 10.0)
         with patch("evo_stats_server.time.time", return_value=100):
-            first = store.evaluate(96.2, 91.4, {"casaos": "offline", "docker": "offline"})
+            first = store.evaluate(96.2, 91.4, {"evo-stats": "offline", "docker": "offline"})
         by_id = {item["id"]: item for item in first}
         self.assertEqual("critical", by_id["disk_high"]["severity"])
         self.assertEqual("Uso de disco 96.2 %", by_id["disk_high"]["detail"])
         self.assertEqual("CPU a 91.4 °C", by_id["temperature_high"]["detail"])
-        self.assertEqual("critical", by_id["service_casaos"]["severity"])
+        self.assertEqual("critical", by_id["service_evo-stats"]["severity"])
         self.assertEqual("warning", by_id["service_docker"]["severity"])
         with patch("evo_stats_server.time.time", return_value=200):
-            second = store.evaluate(96.2, 91.4, {"casaos": "offline", "docker": "offline"})
+            second = store.evaluate(96.2, 91.4, {"evo-stats": "offline", "docker": "offline"})
         repeated = {item["id"]: item for item in second}["disk_high"]
         self.assertEqual(100, repeated["created_at"])
         self.assertEqual(100, repeated["updated_at"])
@@ -84,6 +84,9 @@ class StatsPayloadTest(unittest.TestCase):
         self.assertEqual(["telemetry", "system", "alerts"], payload["capabilities"])
         self.assertEqual(payload["capabilities"], payload["device"]["capabilities"])
         self.assertEqual("server", payload["device"]["type"])
+        self.assertEqual("evo-server", payload["device"]["id"])
+        self.assertEqual("/", payload["system"]["disk"]["path"])
+        self.assertEqual({"evo-stats": "online"}, payload["system"]["services"])
         self.assertGreater(payload["generated_at"], 0)
         self.assertEqual(["cpu", "memory", "disk", "temperature"], [item["id"] for item in payload["metrics"]])
         self.assertTrue(all(0.0 <= item["value"] <= 100.0 for item in payload["metrics"][:3]))
@@ -122,7 +125,7 @@ class StatsPayloadTest(unittest.TestCase):
              patch("evo_stats_server.load_average", return_value=None), \
              patch("evo_stats_server.default_network_interface", return_value=None), \
              patch("evo_stats_server.network_totals", return_value=None), \
-             patch("evo_stats_server.service_states", return_value={"docker": "offline"}):
+             patch("evo_stats_server.service_states", return_value={"evo-stats": "offline"}):
             self.assertEqual("attention", evo_stats_server.stats_payload()["system"]["health"])
 
     def test_health_and_summary_include_resource_alerts(self):

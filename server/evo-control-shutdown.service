@@ -1,5 +1,5 @@
 [Unit]
-Description=EVO Watch requested CasaOS shutdown
+Description=EVO Watch requested server shutdown
 
 [Service]
 Type=oneshot

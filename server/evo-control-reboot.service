@@ -1,5 +1,5 @@
 [Unit]
-Description=EVO Watch requested CasaOS reboot
+Description=EVO Watch requested server reboot
 
 [Service]
 Type=oneshot

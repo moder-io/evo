@@ -195,7 +195,7 @@ private fun EcosystemOverview(state: EvoUiState, onServer: () -> Unit, onWatch: 
                 tone = connectionTone(state.connection), onClick = onWatch, modifier = Modifier.weight(1f),
             )
             DeviceTile(
-                title = "CASAOS",
+                title = "SERVIDOR",
                 status = if (state.status.serverHealth == "attention") "ATENCIÓN"
                     else serverStateText(state.status.serverState).uppercase(),
                 detail = state.status.serverCpuPercent?.let { cpu ->

@@ -4,7 +4,6 @@
 import argparse
 import hmac
 import json
-import os
 import shutil
 import subprocess
 import threading
@@ -26,9 +25,6 @@ CONTROL_ENDPOINTS = {
 }
 SERVICE_UNITS = {
     "evo-stats": "evo-stats.service",
-    "docker": "docker.service",
-    "casaos": "casaos.service",
-    "casaos-gateway": "casaos-gateway.service",
 }
 ALERT_TTL_SECONDS = 600
 
@@ -88,7 +84,7 @@ class AlertStore:
             )
         for service_id, state in services.items():
             if state != "online":
-                severity = "critical" if service_id in {"evo-stats", "casaos"} else "warning"
+                severity = "critical" if service_id == "evo-stats" else "warning"
                 signals[f"service_{service_id}"] = (
                     service_id.upper(), f"{service_id} {state}", severity
                 )
@@ -278,7 +274,7 @@ def service_states(units=SERVICE_UNITS):
 
 
 def stats_payload(network_sampler=NETWORK_SAMPLER, alert_store=ALERT_STORE):
-    disk_path = "/DATA" if os.path.isdir("/DATA") else "/"
+    disk_path = "/"
     disk = shutil.disk_usage(disk_path)
     disk_percent = round(100.0 * disk.used / disk.total, 1)
     temperature = cpu_temperature_c()
@@ -305,7 +301,7 @@ def stats_payload(network_sampler=NETWORK_SAMPLER, alert_store=ALERT_STORE):
     capabilities = ["telemetry", "system", "alerts"]
     return {
         "schema": 1,
-        "device": {"id": "casaos", "type": "server", "name": socket.gethostname(),
+        "device": {"id": "evo-server", "type": "server", "name": socket.gethostname(),
                    "status": "online", "capabilities": capabilities},
         "capabilities": capabilities,
         "generated_at": int(time.time()),
