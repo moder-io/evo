@@ -2,6 +2,10 @@ import json
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from subprocess import run
+from sys import executable
+from tempfile import TemporaryDirectory
 
 from evo_status import check_status
 
@@ -63,6 +67,25 @@ class StatusCheckTests(unittest.TestCase):
         self.payload = {"schema": True, "device": {"type": "server"}, "metrics": []}
         with self.assertRaisesRegex(ValueError, "esquema 1"):
             check_status("server", self.url, "test-token")
+
+    def test_summary_flags_high_and_missing_metrics(self):
+        self.payload = {
+            "schema": 1, "device": {"type": "pc"},
+            "telemetry": {"cpu_percent": 20, "disk": {"percent": 91}},
+        }
+        with TemporaryDirectory() as directory:
+            token_file = Path(directory) / "read-token"
+            token_file.write_text("test-token", encoding="ascii")
+            result = run([
+                executable, str(Path(__file__).with_name("evo_status.py")), "desktop", self.url,
+                "--token-file", str(token_file), "--summary", "--timeout", "2",
+                "--max-cpu", "20", "--max-memory", "90", "--max-disk", "90",
+            ], capture_output=True, text=True, timeout=5)
+        summary = json.loads(result.stdout)
+        self.assertEqual(2, result.returncode)
+        self.assertEqual({"cpu": 20, "memory": None, "disk": 91}, summary["percent"])
+        self.assertEqual(2, len(summary["failures"]))
+        self.assertNotIn("test-token", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

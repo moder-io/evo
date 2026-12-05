@@ -1,5 +1,7 @@
 package com.evowatch.app.ui
 
+import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -8,9 +10,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -47,9 +51,14 @@ fun EvoWatchApp(viewModel: EvoWatchViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showWifi by remember { mutableStateOf(false) }
     var confirmWifiOff by remember { mutableStateOf(false) }
-    var showWatchSettings by remember { mutableStateOf(false) }
-    var showServer by remember { mutableStateOf(false) }
-    var showPc by remember { mutableStateOf(false) }
+    var showWatchSettings by rememberSaveable { mutableStateOf(false) }
+    var showServer by rememberSaveable { mutableStateOf(false) }
+    var showPc by rememberSaveable { mutableStateOf(false) }
+    BackHandler(showWatchSettings || showServer || showPc) {
+        showWatchSettings = false
+        showServer = false
+        showPc = false
+    }
     MaterialTheme(
         colorScheme = darkColorScheme(primary = Accent, background = Black, surface = Panel, onSurface = Text),
         typography = Typography(),
@@ -493,6 +502,7 @@ private fun ChoiceRow(
 
 @Composable
 private fun WatchSnapshot(state: EvoUiState) = CardBlock {
+    val context = LocalContext.current
     SectionTitle("EVO WATCH")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SnapshotMetric(
@@ -511,6 +521,16 @@ private fun WatchSnapshot(state: EvoUiState) = CardBlock {
     if (network.isNotBlank()) Text(network, color = Muted, fontSize = 12.sp, maxLines = 1)
     state.status.lastMessage?.takeUnless { it == "STATUS" || it == "BLE_STATUS" }?.let {
         StatusRow("Último evento", it)
+    }
+    OutlinedButton(onClick = {
+        val report = state.diagnosticReport(BuildConfig.VERSION_NAME)
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, report)
+        }
+        context.startActivity(Intent.createChooser(share, "Compartir diagnóstico"))
+    }) {
+        Text("Compartir diagnóstico")
     }
 }
 

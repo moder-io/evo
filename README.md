@@ -1,6 +1,6 @@
 # EVO OS
 
-EVO OS **1.1.0** conecta un reloj ESP32-S3, un móvil Android, un PC Windows y un servidor
+EVO OS **1.2.0** conecta un reloj ESP32-S3, un móvil Android, un PC Windows y un servidor
 Debian en una red local. El reloj concentra la interacción. Mobile lo configura por Bluetooth
 y presenta su estado. El reloj consulta la telemetría y envía acciones a Desktop y Server por
 Wi-Fi. EVO funciona sin cuenta ni servicios en la nube.
@@ -112,11 +112,21 @@ Sustituye las direcciones de ejemplo y la ruta al archivo de token de lectura.
 ```sh
 python tools/evo_status.py desktop http://192.168.1.20:9443 --token-file ruta/al/token-de-lectura
 python tools/evo_status.py server http://192.168.1.21:8443 --token-file ruta/al/token-de-lectura --json
+python tools/evo_status.py server http://192.168.1.21:8443 --token-file ruta/al/token-de-lectura --summary --timeout 3 --max-disk 90
 ```
 
 El diagnóstico comprueba que el agente rechaza lecturas anónimas y devuelve telemetría en
 `schema: 1` con el token de lectura. Con `--json` imprime la respuesta completa para revisar
 métricas o integrarla en scripts. Un fallo devuelve un código de salida distinto de cero.
+Usa `--summary` para obtener los porcentajes de CPU, memoria y disco, la duración de las
+dos consultas en milisegundos y los límites incumplidos. Los límites opcionales
+`--max-cpu`, `--max-memory` y `--max-disk` devuelven código 2 cuando una métrica
+supera el umbral o falta. Los errores de conexión, autenticación y esquema devuelven código 1.
+
+En Desktop, **Seguridad → Copiar URL LAN** copia la dirección base que puedes introducir en
+Mobile. En Mobile, **Compartir diagnóstico**, en la tarjeta de Watch, abre el menú de Android
+con un informe del estado de Bluetooth, la versión y los indicadores de configuración.
+El informe excluye credenciales, direcciones y nombres de red.
 
 ## Protocolo y seguridad
 

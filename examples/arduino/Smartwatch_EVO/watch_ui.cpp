@@ -3,6 +3,7 @@
 #include "firmware_version.h"
 #include "HWCDC.h"
 #include "esp_heap_caps.h"
+#include "esp_timer.h"
 #include <cstdio>
 #include <cstring>
 
@@ -1623,7 +1624,7 @@ void WatchUi::update(const WatchDateTime &time, const BatteryState &battery, boo
     if (lv_obj_t *detail = menuDetail(Page::Stopwatch)) lv_label_set_text(detail, "Tiempo transcurrido");
   }
   if (renderUi && systemDetails) {
-    const uint32_t uptimeSeconds = millis() / 1000UL;
+    const uint64_t uptimeSeconds = esp_timer_get_time() / 1000000ULL;
     const uint32_t days = uptimeSeconds / 86400UL;
     const uint32_t hours = (uptimeSeconds % 86400UL) / 3600UL;
     const uint32_t minutes = (uptimeSeconds % 3600UL) / 60UL;

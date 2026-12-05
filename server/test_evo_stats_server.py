@@ -270,6 +270,20 @@ class ControlEndpointTest(unittest.TestCase):
         self.assertEqual(401, status)
         self.assertEqual([], self.executor.actions)
 
+    def test_stats_uses_the_same_alert_store_as_acknowledgment(self):
+        def fake_stats(network_sampler, alert_store):
+            self.assertIs(network_sampler, self.server.network_sampler)
+            alerts = alert_store.evaluate(96, None, {})
+            return {"schema": 1, "system": {"alerts": alerts}}
+
+        with patch.object(evo_stats_server, "stats_payload", side_effect=fake_stats):
+            status, body = self.request("GET", "/api/v1/stats", self.READ_TOKEN)
+        self.assertEqual(200, status)
+        self.assertEqual("new", json.loads(body)["system"]["alerts"][0]["state"])
+        status, _ = self.request("POST", "/api/v1/alerts/disk_high/ack", self.CONTROL_TOKEN)
+        self.assertEqual(202, status)
+        self.assertEqual("acknowledged", self.server.alert_store.evaluate(96, None, {})[0]["state"])
+
     def test_control_token_accepts_fixed_actions(self):
         for path, expected_action in (
             ("/api/v1/control/reboot", "reboot"),

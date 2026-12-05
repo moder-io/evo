@@ -350,7 +350,8 @@ class EvoStatsHandler(BaseHTTPRequestHandler):
         now = time.monotonic()
         client = self.client_address[0]
         with self.server.rate_limit_lock:
-            limited = now - self.server.last_request.get(client, 0.0) < MIN_REQUEST_INTERVAL_SECONDS
+            previous = self.server.last_request.get(client)
+            limited = previous is not None and now - previous < MIN_REQUEST_INTERVAL_SECONDS
             if not limited:
                 self.server.last_request[client] = now
                 if len(self.server.last_request) > MAX_RATE_LIMIT_CLIENTS:
@@ -360,7 +361,8 @@ class EvoStatsHandler(BaseHTTPRequestHandler):
         if limited:
             self.send_error(429)
             return
-        body = json.dumps(stats_payload(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        body = json.dumps(stats_payload(self.server.network_sampler, self.server.alert_store),
+                          ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         if len(body) > MAX_RESPONSE_BYTES:
             self.send_error(500)
             return
@@ -423,6 +425,8 @@ class EvoStatsHttpServer(ThreadingHTTPServer):
         super().__init__(*args, **kwargs)
         self.rate_limit_lock = threading.Lock()
         self.last_request = {}
+        self.network_sampler = NetworkSampler()
+        self.alert_store = AlertStore()
 
     def get_request(self):
         request, client_address = super().get_request()
@@ -465,7 +469,6 @@ def main():
     server.api_token = token
     server.control_token = control_token
     server.control_executor = ControlExecutor()
-    server.alert_store = ALERT_STORE
     server.serve_forever()
 
 

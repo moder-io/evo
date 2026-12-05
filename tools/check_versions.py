@@ -55,6 +55,11 @@ require(
     r"filevers=\(([^)]+)\)",
     numeric_version,
 )
+require(
+    "desktop_agent/evo_desktop_version_info.txt",
+    r"prodvers=\(([^)]+)\)",
+    numeric_version,
+)
 
 gradle = (ROOT / "android/EvoWatch/app/build.gradle.kts").read_text(encoding="utf-8")
 if 'resolve("../../VERSION")' not in gradle or "versionName = evoVersion" not in gradle:
@@ -64,9 +69,6 @@ if "versionCode = evoVersionCode" not in gradle:
 if "evoMajor.toInt() * 10_000 + evoMinor.toInt() * 100 + evoPatch.toInt()" not in gradle:
     raise SystemExit("Android versionCode formula has changed")
 
-documented_version = f"{major}.{minor}-dev" if VERSION.endswith("-dev") else VERSION
-readme = (ROOT / "README.md").read_text(encoding="utf-8")
-if documented_version not in readme:
-    raise SystemExit(f"README.md: product version {documented_version} is missing")
+require("README.md", r"EVO OS \*\*([^*]+)\*\*", VERSION)
 
 print(f"EVO OS version surfaces: {VERSION}; Android versionCode={expected_android_code}")

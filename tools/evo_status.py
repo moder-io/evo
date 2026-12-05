@@ -4,6 +4,7 @@ import argparse
 import http.client
 import json
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -15,7 +16,7 @@ ENDPOINTS = {
 MAX_RESPONSE_BYTES = 64 * 1024
 
 
-def check_status(component, url, token):
+def check_status(component, url, token, *, timeout=5):
     target = urlsplit(url)
     if (
         target.scheme != "http" or not target.hostname
@@ -27,7 +28,7 @@ def check_status(component, url, token):
         raise ValueError("el archivo debe contener un token de lectura válido")
 
     path, device_type, telemetry_key, telemetry_type = ENDPOINTS[component]
-    connection = http.client.HTTPConnection(target.hostname, target.port, timeout=5)
+    connection = http.client.HTTPConnection(target.hostname, target.port, timeout=timeout)
     try:
         connection.request("GET", path)
         with connection.getresponse() as response:
@@ -58,12 +59,43 @@ def check_status(component, url, token):
     return payload
 
 
+def metric_percent(component, payload, metric):
+    if component == "server":
+        value = next((item.get("value") for item in payload["metrics"]
+                      if isinstance(item, dict) and item.get("id") == metric), None)
+    else:
+        telemetry = payload["telemetry"]
+        disk = telemetry.get("disk")
+        value = disk.get("percent") if isinstance(disk, dict) else None
+        if metric != "disk":
+            value = telemetry.get(f"{metric}_percent")
+    if type(value) not in (int, float) or not 0 <= value <= 100:
+        raise ValueError(f"métrica {metric} no disponible")
+    return value
+
+
+def bounded_number(minimum, maximum):
+    def parse(value):
+        number = float(value)
+        if not minimum <= number <= maximum:
+            raise argparse.ArgumentTypeError(f"el valor debe estar entre {minimum} y {maximum}")
+        return number
+    return parse
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("component", choices=ENDPOINTS)
     parser.add_argument("url", help="URL base del agente en la LAN")
     parser.add_argument("--token-file", type=Path, required=True, help="archivo de token de lectura")
-    parser.add_argument("--json", action="store_true", help="imprime la telemetría completa en JSON")
+    parser.add_argument("--timeout", type=bounded_number(0.1, 60), default=5,
+                        help="tiempo de espera del socket en segundos (5 por defecto)")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true", help="imprime la telemetría completa en JSON")
+    output.add_argument("--summary", action="store_true", help="imprime un resumen de diagnóstico en JSON")
+    for metric in ("cpu", "memory", "disk"):
+        parser.add_argument(f"--max-{metric}", type=bounded_number(0, 100),
+                            help=f"falla si {metric} supera este porcentaje o no está disponible")
     args = parser.parse_args()
 
     try:
@@ -72,7 +104,22 @@ def main():
         parser.exit(1, "EVO: no se pudo leer el archivo de token\n")
 
     try:
-        payload = check_status(args.component, args.url, token)
+        started = time.monotonic()
+        payload = check_status(args.component, args.url, token, timeout=args.timeout)
+        duration_ms = round((time.monotonic() - started) * 1000)
+        metrics = {}
+        failures = []
+        for metric in ("cpu", "memory", "disk"):
+            maximum = getattr(args, f"max_{metric}")
+            try:
+                metrics[metric] = metric_percent(args.component, payload, metric)
+            except ValueError as error:
+                metrics[metric] = None
+                if maximum is not None:
+                    failures.append(str(error))
+                continue
+            if maximum is not None and metrics[metric] > maximum:
+                failures.append(f"{metric} {metrics[metric]} % supera {maximum:g} %")
     except (UnicodeError, json.JSONDecodeError):
         parser.exit(1, "EVO: la respuesta no contiene JSON válido\n")
     except (OSError, http.client.HTTPException):
@@ -80,11 +127,17 @@ def main():
     except ValueError as error:
         parser.exit(1, f"EVO: {error}\n")
 
-    if args.json:
+    if args.summary:
+        json.dump({"component": args.component, "schema": payload["schema"],
+                   "duration_ms": duration_ms, "percent": metrics, "failures": failures}, sys.stdout)
+        print()
+    elif args.json:
         json.dump(payload, sys.stdout)
         print()
     else:
         print(f"EVO {args.component}: HTTP 401 sin token, HTTP 200 autenticado, esquema 1")
+    if failures:
+        parser.exit(2, "EVO: " + ", ".join(failures) + "\n")
 
 
 if __name__ == "__main__":

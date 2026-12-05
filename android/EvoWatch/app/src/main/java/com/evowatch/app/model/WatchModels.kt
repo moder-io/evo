@@ -55,3 +55,22 @@ data class EvoUiState(
     val status: WatchStatus = WatchStatus(),
     val message: String? = null,
 )
+
+fun EvoUiState.diagnosticReport(appVersion: String): String = buildString {
+    fun flag(value: Boolean?) = when (value) {
+        true -> "Sí"
+        false -> "No"
+        null -> "Sin datos"
+    }
+    appendLine("EVO Mobile $appVersion")
+    appendLine("Bluetooth habilitado: ${flag(bluetoothEnabled)}")
+    appendLine("Permisos Bluetooth: ${flag(permissionsGranted)}")
+    appendLine("Conexión: ${connection.name}")
+    val current = status.takeIf { connection == ConnectionState.Ready }
+    appendLine("Firmware: ${current?.firmwareVersion ?: "Sin datos"}")
+    appendLine("BLE cifrado: ${flag(current?.encrypted)}")
+    appendLine("BLE autenticado: ${flag(current?.authenticated)}")
+    appendLine("Batería: ${current?.batteryPercent?.let { "$it %" } ?: "Sin datos"}")
+    appendLine("Server configurado: ${flag(current?.serverConfigured)}")
+    append("PC configurado: ${flag(current?.pcConfigured)}")
+}

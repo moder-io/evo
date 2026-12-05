@@ -368,6 +368,9 @@ class EvoDesktopApp:
         for row, (name, detail) in enumerate(values):
             card = self._card(page, name, 0, row)
             ttk.Label(card, text=detail, style="Card.TLabel", wraplength=760).pack(anchor="w", pady=(8, 0))
+            if row == 0:
+                ttk.Button(card, text="COPIAR URL LAN", style="Dark.TButton",
+                           command=self.copy_lan_url).pack(anchor="w", pady=(8, 0))
 
         tokens = self._card(page, "Credenciales locales", 0, len(values))
         self.security_token_values: dict[str, tk.StringVar] = {}
@@ -400,6 +403,18 @@ class EvoDesktopApp:
             card = self._card(page, name, 0, offset)
             ttk.Label(card, text=detail, style="Card.TLabel", wraplength=760).pack(anchor="w", pady=(8, 0))
         page.columnconfigure(0, weight=1)
+
+    def copy_lan_url(self) -> None:
+        with self.controller.lock:
+            server = self.controller.server
+            port = server.server_port if server is not None else self.settings["port"]
+        try:
+            address = detect_lan_ip()
+        except RuntimeError:
+            messagebox.showerror(APP_NAME, "No se pudo detectar la dirección LAN.", parent=self.root)
+            return
+        self.root.clipboard_clear()
+        self.root.clipboard_append(f"http://{address}:{port}")
 
     def _get_existing_token(self, path: Path) -> str | None:
         try:

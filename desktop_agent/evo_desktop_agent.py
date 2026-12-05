@@ -382,7 +382,8 @@ class EvoDesktopHandler(BaseHTTPRequestHandler):
         now = time.monotonic()
         client = self.client_address[0]
         with self.server.rate_limit_lock:
-            limited = now - self.server.last_request.get(client, 0.0) < MIN_REQUEST_INTERVAL_SECONDS
+            previous = self.server.last_request.get(client)
+            limited = previous is not None and now - previous < MIN_REQUEST_INTERVAL_SECONDS
             if not limited:
                 self.server.last_request[client] = now
                 if len(self.server.last_request) > MAX_RATE_LIMIT_CLIENTS:
