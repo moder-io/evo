@@ -5,6 +5,20 @@ Debian en una red local. El reloj concentra la interacción. Mobile lo configura
 y presenta su estado. El reloj consulta la telemetría y envía acciones a Desktop y Server por
 Wi-Fi. EVO funciona sin cuenta ni servicios en la nube.
 
+[![Validación de EVO](https://github.com/moder-io/evo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/moder-io/evo/actions/workflows/ci.yml)
+
+[Descargas](https://github.com/moder-io/evo/releases/latest) · [Componentes](#componentes) · [Arquitectura](#arquitectura)
+
+## Descargar y configurar
+
+| Si quieres instalar… | Empieza por… |
+| --- | --- |
+| La app de Android | Descarga `EvoWatch.apk` y sigue el [emparejamiento](#mobile). La app requiere Android 8.0 o posterior. |
+| El agente de Windows | Descarga `EVO-Desktop.exe` y sigue la [configuración en Windows](#desktop). |
+| El reloj o el servidor Debian | Descarga el archivo de código fuente de la versión y sigue los pasos para [Watch](#watch) o [Server](#server). |
+
+La [publicación de GitHub](https://github.com/moder-io/evo/releases/latest) incluye `SHA256SUMS.txt` y los avisos de terceros en un archivo separado. Se puede consultar el [procedimiento de publicación](docs/publicacion.md) para verificar los artefactos.
+
 ## Componentes
 
 | Componente | Código | Función |
@@ -14,6 +28,17 @@ Wi-Fi. EVO funciona sin cuenta ni servicios en la nube.
 | Desktop | [Aplicación Windows](desktop_agent/) | GUI, bandeja, telemetría, multimedia, presentaciones y aplicaciones permitidas |
 | Server | [Servicio Debian](server/) | Métricas del sistema, estado de EVO, alertas y control opcional |
 | Tooling | [Validación y empaquetado](tools/) | Versiones, contratos, pruebas y artefactos de release |
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    M["Mobile · Android"] <-->|"Bluetooth LE · configuración y estado"| W["Watch · ESP32-S3"]
+    W <-->|"HTTP en LAN · estado y acciones"| D["Desktop · Windows"]
+    W <-->|"HTTP en LAN · métricas y acciones"| S["Server · Debian"]
+```
+
+Mobile escribe los ajustes por BLE. Watch conserva los ajustes y consulta a los dos agentes por Wi-Fi. Las credenciales de lectura y control tienen funciones separadas en el [protocolo](#protocolo-y-seguridad).
 
 ## Watch
 
