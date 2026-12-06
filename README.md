@@ -5,6 +5,20 @@ Debian en una red local. El reloj concentra la interacción. Mobile lo configura
 y presenta su estado. El reloj consulta la telemetría y envía acciones a Desktop y Server por
 Wi-Fi. EVO funciona sin cuenta ni servicios en la nube.
 
+[![Validación de EVO](https://github.com/moder-io/evo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/moder-io/evo/actions/workflows/ci.yml)
+
+[Descargas](https://github.com/moder-io/evo/releases/latest) · [Componentes](#componentes) · [Arquitectura](#arquitectura)
+
+## Descargar y configurar
+
+| Si quieres instalar… | Empieza por… |
+| --- | --- |
+| La app de Android | Descarga `EvoWatch.apk` y sigue el [emparejamiento](#mobile). La app requiere Android 8.0 o posterior. |
+| El agente de Windows | Descarga `EVO-Desktop.exe` y sigue la [configuración en Windows](#desktop). |
+| El reloj o el servidor Debian | Descarga el archivo de código fuente de la versión y sigue los pasos para [Watch](#watch) o [Server](#server). |
+
+La [publicación de GitHub](https://github.com/moder-io/evo/releases/latest) incluye `SHA256SUMS.txt` y los avisos de terceros en un archivo separado. Se puede consultar el [procedimiento de publicación](docs/publicacion.md) para verificar los artefactos.
+
 ## Componentes
 
 | Componente | Código | Función |
@@ -14,6 +28,17 @@ Wi-Fi. EVO funciona sin cuenta ni servicios en la nube.
 | Desktop | [Aplicación Windows](desktop_agent/) | GUI, bandeja, telemetría, multimedia, presentaciones y aplicaciones permitidas |
 | Server | [Servicio Debian](server/) | Métricas del sistema, estado de EVO, alertas y control opcional |
 | Tooling | [Validación y empaquetado](tools/) | Versiones, contratos, pruebas y artefactos de release |
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    M["Mobile · Android"] <-->|"Bluetooth LE · configuración y estado"| W["Watch · ESP32-S3"]
+    W <-->|"HTTP en LAN · estado y acciones"| D["Desktop · Windows"]
+    W <-->|"HTTP en LAN · métricas y acciones"| S["Server · Debian"]
+```
+
+Mobile escribe los ajustes por BLE. Watch conserva los ajustes y consulta a los dos agentes por Wi-Fi. Las credenciales de lectura y control tienen funciones separadas en el [protocolo](#protocolo-y-seguridad).
 
 ## Watch
 
@@ -157,8 +182,9 @@ apagado. Watch pide una confirmación mantenida antes de enviar estas acciones a
 
 HTTP LAN carece de TLS. Mantén los listeners y tokens dentro de una LAN de confianza, sin
 publicar los puertos ni redirigirlos desde Internet. Mobile carece de permiso de Internet y
-las acciones remotas son tipadas. Reporta vulnerabilidades en privado desde la pestaña
-**Security** cuando el repositorio esté publicado. Sanea los logs antes de compartirlos.
+las acciones remotas son tipadas. Usa **Report a vulnerability** en la pestaña **Security**
+si aparece. Si el canal privado de GitHub no está disponible, solicita un canal privado en
+una incidencia pública y reserva los detalles técnicos y los registros para ese canal.
 
 ## Pruebas y publicación
 
@@ -189,7 +215,7 @@ sus textos y avisos originales. La distribución combinada incluye otras licenci
 | [Soporte de placa Waveshare y referencias de hardware](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.06) | Base de placa bajo Apache-2.0 salvo aviso específico |
 | [LVGL](https://github.com/lvgl/lvgl) | 9.3.0, MIT y avisos internos |
 | [Arduino_GFX](https://github.com/moononournation/Arduino_GFX/tree/v1.6.0) | 1.6.0, BSD-2-Clause y avisos de fuentes |
-| [Arduino_DriveBus](https://github.com/Xk-w/Arduino_DriveBus) | 1.0.1, GPL-3.0 |
+| [Arduino_DriveBus](examples/arduino/libraries/Arduino_DriveBus/) | 1.0.1, [GPL-3.0](examples/arduino/libraries/Arduino_DriveBus/LICENSE) |
 | [XPowersLib](https://github.com/lewisxhe/XPowersLib) | 0.3.0, MIT |
 | [SensorLib](https://github.com/lewisxhe/SensorsLib) | 0.3.1, MIT |
 
