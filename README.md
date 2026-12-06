@@ -182,8 +182,9 @@ apagado. Watch pide una confirmación mantenida antes de enviar estas acciones a
 
 HTTP LAN carece de TLS. Mantén los listeners y tokens dentro de una LAN de confianza, sin
 publicar los puertos ni redirigirlos desde Internet. Mobile carece de permiso de Internet y
-las acciones remotas son tipadas. Reporta vulnerabilidades en privado desde la pestaña
-**Security** cuando el repositorio esté publicado. Sanea los logs antes de compartirlos.
+las acciones remotas son tipadas. Usa **Report a vulnerability** en la pestaña **Security**
+si aparece. Si el canal privado de GitHub no está disponible, solicita un canal privado en
+una incidencia pública y reserva los detalles técnicos y los registros para ese canal.
 
 ## Pruebas y publicación
 
