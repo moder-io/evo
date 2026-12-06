@@ -214,7 +214,7 @@ sus textos y avisos originales. La distribución combinada incluye otras licenci
 | [Soporte de placa Waveshare y referencias de hardware](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.06) | Base de placa bajo Apache-2.0 salvo aviso específico |
 | [LVGL](https://github.com/lvgl/lvgl) | 9.3.0, MIT y avisos internos |
 | [Arduino_GFX](https://github.com/moononournation/Arduino_GFX/tree/v1.6.0) | 1.6.0, BSD-2-Clause y avisos de fuentes |
-| [Arduino_DriveBus](https://github.com/Xk-w/Arduino_DriveBus) | 1.0.1, GPL-3.0 |
+| [Arduino_DriveBus](examples/arduino/libraries/Arduino_DriveBus/) | 1.0.1, [GPL-3.0](examples/arduino/libraries/Arduino_DriveBus/LICENSE) |
 | [XPowersLib](https://github.com/lewisxhe/XPowersLib) | 0.3.0, MIT |
 | [SensorLib](https://github.com/lewisxhe/SensorsLib) | 0.3.1, MIT |
 
