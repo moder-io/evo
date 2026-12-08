@@ -1,4 +1,7 @@
+# EVO Repository Intelligence - Local agent files
 /AGENTS.md
+/.agents/
+/.agent-docs/
 
 # Configuración, credenciales y recuperaciones locales
 .evo-local-backups/
