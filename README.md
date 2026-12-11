@@ -154,6 +154,7 @@ dos consultas en milisegundos y los límites incumplidos. Los límites opcionale
 supera el umbral o falta. Los errores de conexión, autenticación y esquema devuelven código 1.
 
 Usa `--count` y `--interval` para repetir la comprobación con una pausa en segundos.
+La pausa mínima es de 0,5 segundos en Desktop y de 1 segundo en Server.
 En modo JSON se imprime un objeto por comprobación completada, en líneas separadas.
 El código final es 1 si alguna comprobación falla por conexión, autenticación o esquema,
 y 2 si solo se incumplen límites. `--max-duration-ms` limita la duración de las dos

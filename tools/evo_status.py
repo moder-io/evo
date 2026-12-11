@@ -14,6 +14,7 @@ ENDPOINTS = {
     "server": ("/api/v1/stats", "server", "metrics", list),
 }
 MAX_RESPONSE_BYTES = 64 * 1024
+MIN_SAMPLE_INTERVAL = {"desktop": 0.5, "server": 1.0}
 
 
 def check_status(component, url, token, *, timeout=5):
@@ -102,10 +103,13 @@ def main():
                         help="falla si Server tiene alertas críticas activas")
     parser.add_argument("--count", type=int, default=1, help="número de comprobaciones (1–1000)")
     parser.add_argument("--interval", type=bounded_number(0.1, 3600), default=5,
-                        help="pausa en segundos entre comprobaciones (5 por defecto)")
+                        help="pausa en segundos entre comprobaciones (mínimo 0.5 en Desktop y 1 en Server)")
     args = parser.parse_args()
     if args.fail_on_critical and args.component != "server":
         parser.error("--fail-on-critical requiere el componente server")
+    minimum_interval = MIN_SAMPLE_INTERVAL[args.component]
+    if args.count > 1 and args.interval < minimum_interval:
+        parser.error(f"--interval debe ser al menos {minimum_interval:g} s para {args.component}")
     if not 1 <= args.count <= 1000:
         parser.error("--count debe estar entre 1 y 1000")
 

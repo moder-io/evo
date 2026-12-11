@@ -96,7 +96,7 @@ class StatusCheckTests(unittest.TestCase):
             token_file.write_text("test-token", encoding="ascii")
             result = run([
                 executable, str(Path(__file__).with_name("evo_status.py")), "server", self.url,
-                "--token-file", str(token_file), "--summary", "--count", "2", "--interval", "0.1",
+                "--token-file", str(token_file), "--summary", "--count", "2", "--interval", "1",
             ], capture_output=True, text=True, timeout=5)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(2, len([json.loads(line) for line in result.stdout.splitlines()]))
