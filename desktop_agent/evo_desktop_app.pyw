@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import ctypes
 import socket
 import threading
 import tkinter as tk
 from collections import deque
+from datetime import datetime, timezone
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -59,17 +61,25 @@ def control_permission_summary(values: dict[str, bool], paused: bool = False) ->
 
 class TelemetryHistory:
     def __init__(self, limit: int = 90) -> None:
-        self._samples: deque[dict[str, float | None]] = deque(maxlen=max(2, limit))
+        self._samples: deque[tuple[str, dict[str, float | None]]] = deque(maxlen=max(2, limit))
 
     def append(self, cpu: float | None, ram: float | None) -> None:
         def normalized(value: float | None) -> float | None:
             return None if value is None else min(100.0, max(0.0, float(value)))
-        self._samples.append({"cpu": normalized(cpu), "ram": normalized(ram)})
+        timestamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+        self._samples.append((timestamp, {"cpu": normalized(cpu), "ram": normalized(ram)}))
 
     def series(self, key: str) -> list[float | None]:
         if key not in {"cpu", "ram"}:
             raise ValueError("unknown telemetry series")
-        return [sample[key] for sample in self._samples]
+        return [sample[key] for _, sample in self._samples]
+
+    def write_csv(self, destination: Path) -> None:
+        with destination.open("w", encoding="utf-8-sig", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(("timestamp_utc", "cpu_percent", "ram_percent"))
+            writer.writerows((timestamp, sample["cpu"], sample["ram"])
+                             for timestamp, sample in self._samples)
 
     def __len__(self) -> int:
         return len(self._samples)
@@ -258,6 +268,9 @@ class EvoDesktopApp:
                   font=("Segoe UI", 9, "bold")).pack(side="left")
         ttk.Label(legend, text="● RAM", foreground=BLUE, style="Card.TLabel",
                   font=("Segoe UI", 9, "bold")).pack(side="left", padx=16)
+        self.history_export = ttk.Button(legend, text="Exportar CSV", style="Dark.TButton",
+                                         command=self.export_history, state="disabled")
+        self.history_export.pack(side="right", padx=(10, 0))
         ttk.Label(legend, text="6 min · memoria local", style="CardMuted.TLabel").pack(side="right")
         self.history_canvas = tk.Canvas(
             history, height=108, bg=PANEL, highlightthickness=0, bd=0
@@ -273,6 +286,17 @@ class EvoDesktopApp:
                    command=self.pause_control).pack(side="left", padx=10)
         ttk.Label(actions, text="HTTP LAN · sin nube · sin telemetría externa",
                   style="CardMuted.TLabel").pack(side="right")
+
+    def export_history(self) -> None:
+        destination = filedialog.asksaveasfilename(
+            parent=self.root, title="Exportar actividad reciente", defaultextension=".csv",
+            initialfile="evo-actividad.csv", filetypes=[("CSV", "*.csv")],
+        )
+        if destination:
+            try:
+                self.telemetry_history.write_csv(Path(destination))
+            except OSError:
+                messagebox.showerror("EVO Desktop", "No se pudo guardar el CSV.", parent=self.root)
 
     def _build_devices(self) -> None:
         page = self.pages["Dispositivos"]
@@ -678,6 +702,7 @@ class EvoDesktopApp:
             self.telemetry[key].set(value)
         if sample is not None:
             self.telemetry_history.append(sample.get("cpu"), sample.get("ram"))
+            self.history_export.state(["!disabled"])
             self._draw_history()
         if activity is None:
             self.device_states["watch"].set("○ SIN ACTIVIDAD HTTP DEL RELOJ")
