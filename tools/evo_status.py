@@ -96,13 +96,35 @@ def main():
     for metric in ("cpu", "memory", "disk"):
         parser.add_argument(f"--max-{metric}", type=bounded_number(0, 100),
                             help=f"falla si {metric} supera este porcentaje o no está disponible")
+    parser.add_argument("--count", type=int, default=1, help="número de comprobaciones (1–1000)")
+    parser.add_argument("--interval", type=bounded_number(0.1, 3600), default=5,
+                        help="pausa en segundos entre comprobaciones (5 por defecto)")
     args = parser.parse_args()
+    if not 1 <= args.count <= 1000:
+        parser.error("--count debe estar entre 1 y 1000")
 
     try:
         token = args.token_file.read_text(encoding="utf-8").strip()
     except (OSError, UnicodeError):
         parser.exit(1, "EVO: no se pudo leer el archivo de token\n")
 
+    exit_code = 0
+    for sample in range(args.count):
+        if sample:
+            time.sleep(args.interval)
+        code, result, error = probe(args, token)
+        if result is not None:
+            print(json.dumps(result) if isinstance(result, dict) else result, flush=True)
+        if error:
+            print(f"EVO: {error}", file=sys.stderr)
+        if code == 1 or exit_code == 1:
+            exit_code = 1
+        else:
+            exit_code = max(exit_code, code)
+    return exit_code
+
+
+def probe(args, token):
     try:
         started = time.monotonic()
         payload = check_status(args.component, args.url, token, timeout=args.timeout)
@@ -121,24 +143,21 @@ def main():
             if maximum is not None and metrics[metric] > maximum:
                 failures.append(f"{metric} {metrics[metric]} % supera {maximum:g} %")
     except (UnicodeError, json.JSONDecodeError):
-        parser.exit(1, "EVO: la respuesta no contiene JSON válido\n")
+        return 1, None, "la respuesta no contiene JSON válido"
     except (OSError, http.client.HTTPException):
-        parser.exit(1, "EVO: no se pudo completar la conexión HTTP con el agente\n")
+        return 1, None, "no se pudo completar la conexión HTTP con el agente"
     except ValueError as error:
-        parser.exit(1, f"EVO: {error}\n")
+        return 1, None, str(error)
 
     if args.summary:
-        json.dump({"component": args.component, "schema": payload["schema"],
-                   "duration_ms": duration_ms, "percent": metrics, "failures": failures}, sys.stdout)
-        print()
+        result = {"component": args.component, "schema": payload["schema"],
+                  "duration_ms": duration_ms, "percent": metrics, "failures": failures}
     elif args.json:
-        json.dump(payload, sys.stdout)
-        print()
+        result = payload
     else:
-        print(f"EVO {args.component}: HTTP 401 sin token, HTTP 200 autenticado, esquema 1")
-    if failures:
-        parser.exit(2, "EVO: " + ", ".join(failures) + "\n")
+        result = f"EVO {args.component}: HTTP 401 sin token, HTTP 200 autenticado, esquema 1"
+    return (2 if failures else 0), result, ", ".join(failures)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
