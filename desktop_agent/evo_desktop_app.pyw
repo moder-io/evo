@@ -739,14 +739,18 @@ class EvoDesktopApp:
         for key, color in (("cpu", ACCENT), ("ram", BLUE)):
             values = self.telemetry_history.series(key)
             points: list[float] = []
-            for index, value in enumerate(values):
+            for index, value in enumerate([*values, None]):
                 if value is None:
+                    if len(points) >= 4:
+                        canvas.create_line(*points, fill=color, width=2)
+                    elif points:
+                        x, y = points
+                        canvas.create_oval(x - 2, y - 2, x + 2, y + 2, fill=color, outline="")
+                    points.clear()
                     continue
-                x = left + (right - left) * index / max(1, len(values) - 1)
+                x = left + (right - left) * index / (len(values) - 1)
                 y = bottom - (bottom - top) * value / 100.0
                 points.extend((x, y))
-            if len(points) >= 4:
-                canvas.create_line(*points, fill=color, width=2, smooth=True)
 
     def _start_tray(self) -> None:
         menu = pystray.Menu(
