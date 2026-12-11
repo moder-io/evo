@@ -1,6 +1,12 @@
 name: Empaquetado de apps EVO
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      use_maven_mirror:
+        description: Usar el espejo de Maven Central en Google Cloud
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -8,6 +14,8 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-24.04
+    env:
+      EVO_MAVEN_CENTRAL_MIRROR: ${{ inputs.use_maven_mirror }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

@@ -13,6 +13,10 @@ y `EVO_RELEASE_KEY_PASSWORD`. El alias del workflow es `evo-mobile`. Conserva la
 para que Android pueda instalar actualizaciones sobre el APK publicado. Descarga los artefactos
 de la ejecución y adjúntalos al release de la versión indicada en `VERSION`.
 
+Si Maven Central devuelve HTTP 429 al resolver dependencias de Android, puedes lanzar
+el workflow con `use_maven_mirror` para resolverlas mediante el espejo de Google Cloud.
+En local, la opción equivalente es la variable `EVO_MAVEN_CENTRAL_MIRROR=true`.
+
 Ejecuta el workflow sobre el commit que vas a etiquetar. Conserva los avisos y el código
 fuente de las dependencias cuando su licencia lo requiera. Adjunta los hashes en
 `SHA256SUMS.txt` y comprueba que los archivos publicados coinciden con los descargados
