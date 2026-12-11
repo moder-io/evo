@@ -1,6 +1,6 @@
 # EVO OS
 
-EVO OS **1.2.0** conecta un reloj ESP32-S3, un móvil Android, un PC Windows y un servidor
+EVO OS **1.3.0** conecta un reloj ESP32-S3, un móvil Android, un PC Windows y un servidor
 Debian en una red local. El reloj concentra la interacción. Mobile lo configura por Bluetooth
 y presenta su estado. El reloj consulta la telemetría y envía acciones a Desktop y Server por
 Wi-Fi. EVO funciona sin cuenta ni servicios en la nube.

@@ -20,7 +20,7 @@ from evo_desktop_agent import EvoDesktopHttpServer, create_http_server
 
 
 APP_NAME = "EVO Desktop"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 RUN_VALUE_NAME = "EVO Desktop"
 DEFAULT_PORT = 9443
 BOOLEAN_SETTINGS = (
