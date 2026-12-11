@@ -96,6 +96,8 @@ def main():
     for metric in ("cpu", "memory", "disk"):
         parser.add_argument(f"--max-{metric}", type=bounded_number(0, 100),
                             help=f"falla si {metric} supera este porcentaje o no está disponible")
+    parser.add_argument("--max-duration-ms", type=bounded_number(1, 120000),
+                        help="falla si el diagnóstico completo supera esta duración en ms")
     parser.add_argument("--count", type=int, default=1, help="número de comprobaciones (1–1000)")
     parser.add_argument("--interval", type=bounded_number(0.1, 3600), default=5,
                         help="pausa en segundos entre comprobaciones (5 por defecto)")
@@ -131,6 +133,8 @@ def probe(args, token):
         duration_ms = round((time.monotonic() - started) * 1000)
         metrics = {}
         failures = []
+        if args.max_duration_ms is not None and duration_ms > args.max_duration_ms:
+            failures.append(f"duración {duration_ms} ms supera {args.max_duration_ms:g} ms")
         for metric in ("cpu", "memory", "disk"):
             maximum = getattr(args, f"max_{metric}")
             try:
