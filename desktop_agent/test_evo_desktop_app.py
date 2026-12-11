@@ -134,6 +134,20 @@ class TelemetryHistoryTest(unittest.TestCase):
         self.assertEqual([20.0, 30.0, 40.0], history.series("cpu"))
         self.assertEqual([21.0, 31.0, 41.0], history.series("ram"))
 
+    def test_history_export_contains_timestamp_and_preserves_missing_values(self):
+        history = desktop_app.TelemetryHistory(limit=2)
+        for value in (10, 20, 30):
+            history.append(value, None)
+
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "activity.csv"
+            history.write_csv(destination)
+            header, first, second = destination.read_text(encoding="utf-8-sig").splitlines()
+
+        self.assertEqual("timestamp_utc,cpu_percent,ram_percent", header)
+        self.assertTrue(first.endswith("+00:00,20.0,"))
+        self.assertTrue(second.endswith("+00:00,30.0,"))
+
     def test_history_clamps_metrics_and_keeps_missing_samples(self):
         history = desktop_app.TelemetryHistory()
         history.append(-5, None)

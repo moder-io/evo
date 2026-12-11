@@ -23,6 +23,16 @@ class StatsPayloadTest(unittest.TestCase):
                                           {"received_bytes": 20, "sent_bytes": 20}, 2),
         )
 
+    def test_custom_alert_thresholds(self):
+        store = evo_stats_server.AlertStore(disk_thresholds=(70, 80),
+                                            temperature_thresholds=(55, 60))
+        alerts = store.evaluate(70, 60, {})
+        self.assertEqual(
+            {"disk_high": "warning", "temperature_high": "critical"},
+            {item["id"]: item["severity"] for item in alerts},
+        )
+        self.assertTrue(all(item["state"] == "resolved" for item in store.evaluate(69, 54, {})))
+
     def test_alert_lifecycle_is_deduplicated_and_acknowledged(self):
         store = evo_stats_server.AlertStore(clock=lambda: 10.0)
         alerts = store.evaluate(91.0, None, {"docker": "offline"})

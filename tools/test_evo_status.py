@@ -1,4 +1,5 @@
 import json
+from argparse import Namespace
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -6,8 +7,9 @@ from pathlib import Path
 from subprocess import run
 from sys import executable
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from evo_status import check_status
+from evo_status import check_status, probe
 
 
 class StatusCheckTests(unittest.TestCase):
@@ -86,6 +88,31 @@ class StatusCheckTests(unittest.TestCase):
         self.assertEqual({"cpu": 20, "memory": None, "disk": 91}, summary["percent"])
         self.assertEqual(2, len(summary["failures"]))
         self.assertNotIn("test-token", result.stdout + result.stderr)
+
+    def test_repeat_prints_one_summary_per_successful_sample(self):
+        self.payload = {"schema": 1, "device": {"type": "server"}, "metrics": []}
+        with TemporaryDirectory() as directory:
+            token_file = Path(directory) / "read-token"
+            token_file.write_text("test-token", encoding="ascii")
+            result = run([
+                executable, str(Path(__file__).with_name("evo_status.py")), "server", self.url,
+                "--token-file", str(token_file), "--summary", "--count", "2", "--interval", "0.1",
+            ], capture_output=True, text=True, timeout=5)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(2, len([json.loads(line) for line in result.stdout.splitlines()]))
+        self.assertEqual(4, len(self.calls))
+
+    def test_duration_and_critical_alerts_can_fail_the_same_probe(self):
+        args = Namespace(component="server", url=self.url, timeout=2, summary=True, json=False,
+                         max_duration_ms=100, fail_on_critical=True,
+                         max_cpu=None, max_memory=None, max_disk=None)
+        self.payload = {"schema": 1, "device": {"type": "server"}, "metrics": [],
+                        "system": {"alert_summary": {"critical": 1}}}
+        with patch("evo_status.time.monotonic", side_effect=[10, 10.2]):
+            code, summary, _ = probe(args, "test-token")
+        self.assertEqual(2, code)
+        self.assertEqual(200, summary["duration_ms"])
+        self.assertEqual(2, len(summary["failures"]))
 
 
 if __name__ == "__main__":
