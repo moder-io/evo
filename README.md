@@ -129,6 +129,11 @@ Recarga systemd. Si usas otra cuenta, ajusta la unidad, la regla y los permisos 
 Para actualizar, guarda una copia local del servicio desplegado, sustituye el código y verifica
 el servicio con una lectura autenticada antes de dar por terminada la actualización.
 
+Para adaptar las alertas de Server, añade `--disk-alert 85 95 --temperature-alert 75 90`
+al comando `ExecStart` de la unidad local de systemd. Cada par indica los umbrales de
+aviso y crítico, en porcentaje para disco y grados Celsius para CPU. Sin estas opciones
+se aplican 90/95 % y 80/90 °C. Tras editar la unidad, recarga systemd y reinicia el servicio.
+
 ## Diagnóstico de conexión
 
 Desde un equipo en la misma LAN, ejecuta estas comprobaciones según el agente configurado.
@@ -147,6 +152,21 @@ Usa `--summary` para obtener los porcentajes de CPU, memoria y disco, la duraci�
 dos consultas en milisegundos y los límites incumplidos. Los límites opcionales
 `--max-cpu`, `--max-memory` y `--max-disk` devuelven código 2 cuando una métrica
 supera el umbral o falta. Los errores de conexión, autenticación y esquema devuelven código 1.
+
+Usa `--count` y `--interval` para repetir la comprobación con una pausa en segundos.
+En modo JSON se imprime un objeto por comprobación completada, en líneas separadas.
+El código final es 1 si alguna comprobación falla por conexión, autenticación o esquema,
+y 2 si solo se incumplen límites. `--max-duration-ms` limita la duración de las dos
+consultas juntas. En Server, `--fail-on-critical` devuelve código 2 cuando hay alertas
+críticas activas o no está disponible su recuento.
+
+```sh
+python tools/evo_status.py server http://192.168.1.21:8443 --token-file ruta/al/token-de-lectura --summary --count 6 --interval 10 --max-duration-ms 2000 --fail-on-critical
+```
+
+En Desktop, **Inicio → Exportar CSV** guarda las últimas 90 muestras disponibles de
+CPU y RAM con hora UTC. Los valores ausentes aparecen como celdas vacías y como
+huecos en el gráfico.
 
 En Desktop, **Seguridad → Copiar URL LAN** copia la dirección base que puedes introducir en
 Mobile. En Mobile, **Compartir diagnóstico**, en la tarjeta de Watch, abre el menú de Android
