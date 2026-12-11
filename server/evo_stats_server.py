@@ -61,8 +61,11 @@ class NetworkSampler:
 class AlertStore:
     """Keeps a bounded, local alert lifecycle without external notification services."""
 
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, clock=time.monotonic, *, disk_thresholds=(90.0, 95.0),
+                 temperature_thresholds=(80.0, 90.0)):
         self.clock = clock
+        self.disk_thresholds = disk_thresholds
+        self.temperature_thresholds = temperature_thresholds
         self.items = {}
         self.lock = threading.RLock()
 
@@ -72,13 +75,15 @@ class AlertStore:
 
     def _evaluate(self, disk_percent, temperature, services):
         signals = {}
-        if disk_percent >= 90.0:
-            severity = "critical" if disk_percent >= 95.0 else "warning"
+        disk_warning, disk_critical = self.disk_thresholds
+        if disk_percent >= disk_warning:
+            severity = "critical" if disk_percent >= disk_critical else "warning"
             signals["disk_high"] = (
                 "DISCO", f"Uso de disco {disk_percent:.1f} %", severity
             )
-        if temperature is not None and temperature >= 80.0:
-            severity = "critical" if temperature >= 90.0 else "warning"
+        temperature_warning, temperature_critical = self.temperature_thresholds
+        if temperature is not None and temperature >= temperature_warning:
+            severity = "critical" if temperature >= temperature_critical else "warning"
             signals["temperature_high"] = (
                 "TEMPERATURA", f"CPU a {temperature:.1f} °C", severity
             )
@@ -456,7 +461,15 @@ def main():
     parser.add_argument("--port", type=int, default=8443)
     parser.add_argument("--token-file", required=True)
     parser.add_argument("--control-token-file", required=True)
+    parser.add_argument("--disk-alert", nargs=2, type=float, default=(90.0, 95.0),
+                        metavar=("AVISO", "CRITICO"), help="umbrales de ocupación en porcentaje")
+    parser.add_argument("--temperature-alert", nargs=2, type=float, default=(80.0, 90.0),
+                        metavar=("AVISO", "CRITICO"), help="umbrales de CPU en grados Celsius")
     args = parser.parse_args()
+    if not 0 <= args.disk_alert[0] < args.disk_alert[1] <= 100:
+        parser.error("--disk-alert requiere 0 <= AVISO < CRITICO <= 100")
+    if not 0 <= args.temperature_alert[0] < args.temperature_alert[1] <= 150:
+        parser.error("--temperature-alert requiere 0 <= AVISO < CRITICO <= 150")
     token = open(args.token_file, encoding="ascii").read().strip()
     if len(token) < 32:
         raise SystemExit("token must contain at least 32 characters")
@@ -466,6 +479,8 @@ def main():
     if hmac.compare_digest(token, control_token):
         raise SystemExit("control token must differ from statistics token")
     server = EvoStatsHttpServer((args.bind, args.port), EvoStatsHandler)
+    server.alert_store = AlertStore(disk_thresholds=args.disk_alert,
+                                    temperature_thresholds=args.temperature_alert)
     server.api_token = token
     server.control_token = control_token
     server.control_executor = ControlExecutor()
