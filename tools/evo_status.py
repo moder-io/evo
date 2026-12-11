@@ -98,10 +98,14 @@ def main():
                             help=f"falla si {metric} supera este porcentaje o no está disponible")
     parser.add_argument("--max-duration-ms", type=bounded_number(1, 120000),
                         help="falla si el diagnóstico completo supera esta duración en ms")
+    parser.add_argument("--fail-on-critical", action="store_true",
+                        help="falla si Server tiene alertas críticas activas")
     parser.add_argument("--count", type=int, default=1, help="número de comprobaciones (1–1000)")
     parser.add_argument("--interval", type=bounded_number(0.1, 3600), default=5,
                         help="pausa en segundos entre comprobaciones (5 por defecto)")
     args = parser.parse_args()
+    if args.fail_on_critical and args.component != "server":
+        parser.error("--fail-on-critical requiere el componente server")
     if not 1 <= args.count <= 1000:
         parser.error("--count debe estar entre 1 y 1000")
 
@@ -135,6 +139,14 @@ def probe(args, token):
         failures = []
         if args.max_duration_ms is not None and duration_ms > args.max_duration_ms:
             failures.append(f"duración {duration_ms} ms supera {args.max_duration_ms:g} ms")
+        if args.fail_on_critical:
+            system = payload.get("system")
+            summary = system.get("alert_summary") if isinstance(system, dict) else None
+            critical = summary.get("critical") if isinstance(summary, dict) else None
+            if type(critical) is not int or critical < 0:
+                failures.append("recuento de alertas críticas no disponible")
+            elif critical:
+                failures.append(f"alertas críticas activas: {critical}")
         for metric in ("cpu", "memory", "disk"):
             maximum = getattr(args, f"max_{metric}")
             try:
