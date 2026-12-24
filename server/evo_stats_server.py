@@ -168,7 +168,8 @@ def cpu_percent():
         with open("/proc/stat", encoding="ascii") as source:
             fields = [int(value) for value in source.readline().split()[1:]]
         idle = fields[3] + (fields[4] if len(fields) > 4 else 0)
-        return sum(fields), idle
+        # guest and guest_nice are already included in user and nice.
+        return sum(fields[:8]), idle
 
     total_a, idle_a = sample()
     time.sleep(0.1)

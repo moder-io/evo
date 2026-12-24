@@ -1,3 +1,4 @@
+import io
 import json
 import http.client
 import tempfile
@@ -11,6 +12,12 @@ import evo_stats_server
 
 
 class StatsPayloadTest(unittest.TestCase):
+    def test_cpu_excludes_guest_time_already_counted_in_user_and_nice(self):
+        samples = [io.StringIO("cpu 100 20 30 400 0 0 0 0 10 5\n"),
+                   io.StringIO("cpu 115 25 30 480 0 0 0 0 25 10\n")]
+        with patch("builtins.open", side_effect=samples), patch("time.sleep"):
+            self.assertEqual(evo_stats_server.cpu_percent(), 20.0)
+
     def test_stateful_samplers_expose_concurrency_guards(self):
         self.assertIsInstance(evo_stats_server.NetworkSampler().lock, type(threading.Lock()))
         self.assertTrue(hasattr(evo_stats_server.AlertStore().lock, "__enter__"))
