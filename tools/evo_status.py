@@ -97,6 +97,8 @@ def main():
     for metric in ("cpu", "memory", "disk"):
         parser.add_argument(f"--max-{metric}", type=bounded_number(0, 100),
                             help=f"falla si {metric} supera este porcentaje o no está disponible")
+    parser.add_argument("--min-uptime", type=bounded_number(0, 10**10),
+                        help="mínimo de segundos desde el arranque")
     parser.add_argument("--max-duration-ms", type=bounded_number(1, 120000),
                         help="falla si el diagnóstico completo supera esta duración en ms")
     parser.add_argument("--fail-on-critical", action="store_true",
@@ -143,8 +145,16 @@ def probe(args, token):
         failures = []
         if args.max_duration_ms is not None and duration_ms > args.max_duration_ms:
             failures.append(f"duración {duration_ms} ms supera {args.max_duration_ms:g} ms")
+        system = payload.get("system") if args.component == "server" else payload["telemetry"]
+        uptime = system.get("uptime_seconds") if isinstance(system, dict) else None
+        if type(uptime) is not int or uptime < 0:
+            uptime = None
+        if args.min_uptime is not None:
+            if uptime is None:
+                failures.append("tiempo de actividad no disponible")
+            elif uptime < args.min_uptime:
+                failures.append(f"actividad de {uptime} s inferior a {args.min_uptime:g} s")
         if args.fail_on_critical:
-            system = payload.get("system")
             summary = system.get("alert_summary") if isinstance(system, dict) else None
             critical = summary.get("critical") if isinstance(summary, dict) else None
             if type(critical) is not int or critical < 0:
@@ -171,7 +181,8 @@ def probe(args, token):
 
     if args.summary:
         result = {"component": args.component, "schema": payload["schema"],
-                  "duration_ms": duration_ms, "percent": metrics, "failures": failures}
+                  "duration_ms": duration_ms, "uptime_seconds": uptime,
+                  "percent": metrics, "failures": failures}
     elif args.json:
         result = payload
     else:

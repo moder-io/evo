@@ -42,6 +42,28 @@ class StatusCheckTests(unittest.TestCase):
         self.addCleanup(httpd.shutdown)
         self.url = f"http://127.0.0.1:{httpd.server_port}"
 
+    def diagnose(self, component, *options):
+        with TemporaryDirectory() as directory:
+            token_file = Path(directory) / "read-token"
+            token_file.write_text("test-token", encoding="ascii")
+            return run([
+                executable, str(Path(__file__).with_name("evo_status.py")), component, self.url,
+                "--token-file", str(token_file), "--summary", *options,
+            ], capture_output=True, text=True, timeout=5)
+
+    def test_min_uptime(self):
+        self.payload = {"schema": 1, "device": {"type": "pc"}, "telemetry": {"uptime_seconds": 30}}
+        result = self.diagnose("desktop", "--min-uptime", "30")
+        self.assertEqual(0, result.returncode)
+        self.assertEqual(30, json.loads(result.stdout)["uptime_seconds"])
+        self.payload = {"schema": 1, "device": {"type": "server"}, "metrics": [],
+                        "system": {"uptime_seconds": 29}}
+        self.assertEqual(2, self.diagnose("server", "--min-uptime", "30").returncode)
+        self.payload["system"]["uptime_seconds"] = True
+        result = self.diagnose("server", "--min-uptime", "0")
+        self.assertEqual(2, result.returncode)
+        self.assertIsNone(json.loads(result.stdout)["uptime_seconds"])
+
     def test_expected_endpoints_and_schema(self):
         for component, path, device_type, fields in (
             ("desktop", "/api/v1/status", "pc", {"telemetry": {}}),
@@ -104,7 +126,7 @@ class StatusCheckTests(unittest.TestCase):
 
     def test_duration_and_critical_alerts_can_fail_the_same_probe(self):
         args = Namespace(component="server", url=self.url, timeout=2, summary=True, json=False,
-                         max_duration_ms=100, fail_on_critical=True,
+                         min_uptime=None, max_duration_ms=100, fail_on_critical=True,
                          max_cpu=None, max_memory=None, max_disk=None)
         self.payload = {"schema": 1, "device": {"type": "server"}, "metrics": [],
                         "system": {"alert_summary": {"critical": 1}}}
