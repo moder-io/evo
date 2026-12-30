@@ -1,5 +1,5 @@
 #pragma once
 
 namespace EvoFirmware {
-constexpr char kVersion[] = "1.3.1";
+constexpr char kVersion[] = "1.4.0";
 }
