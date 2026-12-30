@@ -91,6 +91,17 @@ class StatusCheckTests(unittest.TestCase):
         result = self.diagnose("server", "--require-service", "ssh", "--fail-on-critical")
         self.assertEqual(2, len(json.loads(result.stdout)["failures"]))
 
+    def test_fail_fast_stops_before_second_sample(self):
+        self.payload = {"schema": 1, "device": {"type": "server"}, "metrics": []}
+        result = self.diagnose("server", "--count", "3", "--fail-fast", "--max-disk", "90")
+        self.assertEqual(2, result.returncode)
+        self.assertEqual(1, len(result.stdout.splitlines()))
+        self.assertEqual(2, len(self.calls))
+        self.anonymous_status = 200
+        result = self.diagnose("server", "--count", "3", "--fail-fast")
+        self.assertEqual(1, result.returncode)
+        self.assertEqual(3, len(self.calls))
+
     def test_expected_endpoints_and_schema(self):
         for component, path, device_type, fields in (
             ("desktop", "/api/v1/status", "pc", {"telemetry": {}}),

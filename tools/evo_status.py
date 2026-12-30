@@ -111,6 +111,8 @@ def main():
                         help="exige que el servicio de Server esté online (repetible)")
     parser.add_argument("--fail-on-critical", action="store_true",
                         help="falla si Server tiene alertas críticas activas")
+    parser.add_argument("--fail-fast", action="store_true",
+                        help="termina la serie en el primer error o límite incumplido")
     parser.add_argument("--count", type=int, default=1, help="número de comprobaciones (1–1000)")
     parser.add_argument("--interval", type=bounded_number(0.1, 3600), default=5,
                         help="pausa en segundos entre comprobaciones (mínimo 0.5 en Desktop y 1 en Server)")
@@ -141,6 +143,8 @@ def main():
             print(json.dumps(result) if isinstance(result, dict) else result, flush=True)
         if error:
             print(f"EVO: {error}", file=sys.stderr)
+        if code and args.fail_fast:
+            return code
         if code == 1 or exit_code == 1:
             exit_code = 1
         else:
