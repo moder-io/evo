@@ -77,6 +77,20 @@ class StatusCheckTests(unittest.TestCase):
         self.assertEqual(2, self.diagnose("desktop", "--max-temperature", "90").returncode)
         self.assertFalse(self.calls)
 
+    def test_required_services_and_alert_counts(self):
+        self.payload = {"schema": 1, "device": {"type": "server"}, "metrics": [],
+                        "system": {"services": {"ssh": "online", "docker": "offline"},
+                                   "alert_summary": {"active": 2, "critical": 0}}}
+        result = self.diagnose("server", "--require-service", "ssh", "--fail-on-critical")
+        self.assertEqual(0, result.returncode)
+        self.assertEqual(2, json.loads(result.stdout)["active_alerts"])
+        result = self.diagnose("server", "--require-service", "docker", "--require-service", "missing")
+        self.assertEqual(2, result.returncode)
+        self.assertEqual(2, len(json.loads(result.stdout)["failures"]))
+        self.payload["system"] = None
+        result = self.diagnose("server", "--require-service", "ssh", "--fail-on-critical")
+        self.assertEqual(2, len(json.loads(result.stdout)["failures"]))
+
     def test_expected_endpoints_and_schema(self):
         for component, path, device_type, fields in (
             ("desktop", "/api/v1/status", "pc", {"telemetry": {}}),
@@ -139,7 +153,8 @@ class StatusCheckTests(unittest.TestCase):
 
     def test_duration_and_critical_alerts_can_fail_the_same_probe(self):
         args = Namespace(component="server", url=self.url, timeout=2, summary=True, json=False,
-                         max_temperature=None, min_uptime=None, max_duration_ms=100, fail_on_critical=True,
+                         require_service=[], max_temperature=None, min_uptime=None,
+                         max_duration_ms=100, fail_on_critical=True,
                          max_cpu=None, max_memory=None, max_disk=None)
         self.payload = {"schema": 1, "device": {"type": "server"}, "metrics": [],
                         "system": {"alert_summary": {"critical": 1}}}

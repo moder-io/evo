@@ -107,6 +107,8 @@ def main():
                         help="mínimo de segundos desde el arranque")
     parser.add_argument("--max-duration-ms", type=bounded_number(1, 120000),
                         help="falla si el diagnóstico completo supera esta duración en ms")
+    parser.add_argument("--require-service", action="append", default=[], metavar="ID",
+                        help="exige que el servicio de Server esté online (repetible)")
     parser.add_argument("--fail-on-critical", action="store_true",
                         help="falla si Server tiene alertas críticas activas")
     parser.add_argument("--count", type=int, default=1, help="número de comprobaciones (1–1000)")
@@ -117,6 +119,8 @@ def main():
         parser.error("--fail-on-critical requiere el componente server")
     if args.max_temperature is not None and args.component != "server":
         parser.error("--max-temperature requiere el componente server")
+    if args.require_service and args.component != "server":
+        parser.error("--require-service requiere el componente server")
     minimum_interval = MIN_SAMPLE_INTERVAL[args.component]
     if args.count > 1 and args.interval < minimum_interval:
         parser.error(f"--interval debe ser al menos {minimum_interval:g} s para {args.component}")
@@ -173,13 +177,21 @@ def probe(args, token):
                     failures.append("temperatura no disponible")
                 elif temperature > args.max_temperature:
                     failures.append(f"temperatura {temperature} °C supera {args.max_temperature:g} °C")
-        if args.fail_on_critical:
-            summary = system.get("alert_summary") if isinstance(system, dict) else None
-            critical = summary.get("critical") if isinstance(summary, dict) else None
-            if type(critical) is not int or critical < 0:
-                failures.append("recuento de alertas críticas no disponible")
-            elif critical:
-                failures.append(f"alertas críticas activas: {critical}")
+            details = system if isinstance(system, dict) else {}
+            services = details.get("services")
+            for name in dict.fromkeys(args.require_service):
+                if not isinstance(services, dict) or services.get(name) != "online":
+                    failures.append(f"servicio {name} sin confirmar en línea")
+            counts = details.get("alert_summary")
+            for key in ("active", "critical"):
+                count = counts.get(key) if isinstance(counts, dict) else None
+                extra[f"{key}_alerts"] = count if type(count) is int and count >= 0 else None
+            if args.fail_on_critical:
+                critical = extra["critical_alerts"]
+                if critical is None:
+                    failures.append("recuento de alertas críticas no disponible")
+                elif critical:
+                    failures.append(f"alertas críticas activas: {critical}")
         for metric in ("cpu", "memory", "disk"):
             maximum = getattr(args, f"max_{metric}")
             try:
