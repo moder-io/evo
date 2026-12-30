@@ -209,7 +209,7 @@ una incidencia pública y reserva los detalles técnicos y los registros para es
 
 ## Pruebas y publicación
 
-Con Python 3 y GNU Make, `make check` ejecuta los controles de calidad, el contrato del reloj y las pruebas de Server. Usa `make check PYTHON=python` si tu intérprete tiene ese nombre.
+Con Python 3 y GNU Make, `make check` ejecuta los controles de calidad, el contrato del reloj, el diagnóstico LAN y las pruebas de Server. Usa `make check PYTHON=python` si tu intérprete tiene ese nombre.
 
 Usa Python 3.10 o posterior desde la raíz:
 
