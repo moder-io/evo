@@ -60,10 +60,14 @@ def check_status(component, url, token, *, timeout=5):
     return payload
 
 
+def server_metric(payload, metric):
+    return next((item.get("value") for item in payload["metrics"]
+                 if isinstance(item, dict) and item.get("id") == metric), None)
+
+
 def metric_percent(component, payload, metric):
     if component == "server":
-        value = next((item.get("value") for item in payload["metrics"]
-                      if isinstance(item, dict) and item.get("id") == metric), None)
+        value = server_metric(payload, metric)
     else:
         telemetry = payload["telemetry"]
         disk = telemetry.get("disk")
@@ -97,6 +101,8 @@ def main():
     for metric in ("cpu", "memory", "disk"):
         parser.add_argument(f"--max-{metric}", type=bounded_number(0, 100),
                             help=f"falla si {metric} supera este porcentaje o no está disponible")
+    parser.add_argument("--max-temperature", type=bounded_number(-20, 150),
+                        help="temperatura máxima de CPU en °C (Server)")
     parser.add_argument("--min-uptime", type=bounded_number(0, 10**10),
                         help="mínimo de segundos desde el arranque")
     parser.add_argument("--max-duration-ms", type=bounded_number(1, 120000),
@@ -109,6 +115,8 @@ def main():
     args = parser.parse_args()
     if args.fail_on_critical and args.component != "server":
         parser.error("--fail-on-critical requiere el componente server")
+    if args.max_temperature is not None and args.component != "server":
+        parser.error("--max-temperature requiere el componente server")
     minimum_interval = MIN_SAMPLE_INTERVAL[args.component]
     if args.count > 1 and args.interval < minimum_interval:
         parser.error(f"--interval debe ser al menos {minimum_interval:g} s para {args.component}")
@@ -154,6 +162,17 @@ def probe(args, token):
                 failures.append("tiempo de actividad no disponible")
             elif uptime < args.min_uptime:
                 failures.append(f"actividad de {uptime} s inferior a {args.min_uptime:g} s")
+        extra = {}
+        if args.component == "server":
+            temperature = server_metric(payload, "temperature")
+            if type(temperature) not in (int, float) or not -20 <= temperature <= 150:
+                temperature = None
+            extra["temperature_c"] = temperature
+            if args.max_temperature is not None:
+                if temperature is None:
+                    failures.append("temperatura no disponible")
+                elif temperature > args.max_temperature:
+                    failures.append(f"temperatura {temperature} °C supera {args.max_temperature:g} °C")
         if args.fail_on_critical:
             summary = system.get("alert_summary") if isinstance(system, dict) else None
             critical = summary.get("critical") if isinstance(summary, dict) else None
@@ -182,7 +201,7 @@ def probe(args, token):
     if args.summary:
         result = {"component": args.component, "schema": payload["schema"],
                   "duration_ms": duration_ms, "uptime_seconds": uptime,
-                  "percent": metrics, "failures": failures}
+                  **extra, "percent": metrics, "failures": failures}
     elif args.json:
         result = payload
     else:

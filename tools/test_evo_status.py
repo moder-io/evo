@@ -64,6 +64,19 @@ class StatusCheckTests(unittest.TestCase):
         self.assertEqual(2, result.returncode)
         self.assertIsNone(json.loads(result.stdout)["uptime_seconds"])
 
+    def test_temperature_limit(self):
+        self.payload = {"schema": 1, "device": {"type": "server"},
+                        "metrics": [{"id": "temperature", "value": 82.5}]}
+        result = self.diagnose("server", "--max-temperature", "82")
+        self.assertEqual(2, result.returncode)
+        self.assertEqual(82.5, json.loads(result.stdout)["temperature_c"])
+        self.assertEqual(0, self.diagnose("server", "--max-temperature", "82.5").returncode)
+        self.payload["metrics"] = []
+        self.assertEqual(2, self.diagnose("server", "--max-temperature", "90").returncode)
+        self.calls.clear()
+        self.assertEqual(2, self.diagnose("desktop", "--max-temperature", "90").returncode)
+        self.assertFalse(self.calls)
+
     def test_expected_endpoints_and_schema(self):
         for component, path, device_type, fields in (
             ("desktop", "/api/v1/status", "pc", {"telemetry": {}}),
@@ -126,7 +139,7 @@ class StatusCheckTests(unittest.TestCase):
 
     def test_duration_and_critical_alerts_can_fail_the_same_probe(self):
         args = Namespace(component="server", url=self.url, timeout=2, summary=True, json=False,
-                         min_uptime=None, max_duration_ms=100, fail_on_critical=True,
+                         max_temperature=None, min_uptime=None, max_duration_ms=100, fail_on_critical=True,
                          max_cpu=None, max_memory=None, max_disk=None)
         self.payload = {"schema": 1, "device": {"type": "server"}, "metrics": [],
                         "system": {"alert_summary": {"critical": 1}}}
