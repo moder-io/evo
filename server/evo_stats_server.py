@@ -188,17 +188,19 @@ def memory_percent():
 
 
 def cpu_temperature_c(hwmon_root="/sys/class/hwmon"):
-    """Return coretemp package temperature, or hottest CPU core when no package sensor exists."""
-    package_values = []
-    core_values = []
+    """Prefer package or die readings per CPU, falling back to cores or CCDs."""
+    values = []
     try:
         hwmon_directories = Path(hwmon_root).glob("hwmon*")
         for directory in hwmon_directories:
             try:
-                if (directory / "name").read_text(encoding="ascii").strip() != "coretemp":
+                driver = (directory / "name").read_text(encoding="ascii").strip()
+                if driver not in ("coretemp", "k10temp"):
                     continue
             except (OSError, UnicodeError):
                 continue
+            package_values = []
+            core_values = []
             for input_path in directory.glob("temp*_input"):
                 label_path = input_path.with_name(input_path.name.replace("_input", "_label"))
                 try:
@@ -208,13 +210,18 @@ def cpu_temperature_c(hwmon_root="/sys/class/hwmon"):
                     continue
                 if not -20.0 <= value <= 150.0:
                     continue
-                if label.startswith("Package id"):
+                if driver == "k10temp":
+                    if label == "Tdie":
+                        package_values.append(value)
+                    elif label.startswith("Tccd") and label[4:].isdigit():
+                        core_values.append(value)
+                elif label.startswith("Package id"):
                     package_values.append(value)
                 elif label.startswith("Core "):
                     core_values.append(value)
+            values.extend(package_values or core_values)
     except OSError:
         return None
-    values = package_values or core_values
     return round(max(values), 1) if values else None
 
 

@@ -198,6 +198,21 @@ class StatsPayloadTest(unittest.TestCase):
         (sensor / "temp2_label").write_text(f"{label}\n", encoding="ascii")
         (sensor / "temp2_input").write_text(f"{value}\n", encoding="ascii")
 
+    def test_amd_die_then_hottest_ccd_excluding_fan_control(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.make_sensor(root, "52300", "Tdie")
+            sensor = Path(root) / "hwmon0"
+            (sensor / "name").write_text("k10temp")
+            for index, label, value in [(1, "Tctl", 99000), (3, "Tccd1", 65000), (4, "Tccd2", 61000)]:
+                (sensor / f"temp{index}_label").write_text(label)
+                (sensor / f"temp{index}_input").write_text(str(value))
+            self.assertEqual(52.3, evo_stats_server.cpu_temperature_c(root))
+            (sensor / "temp2_input").unlink()
+            self.assertEqual(65, evo_stats_server.cpu_temperature_c(root))
+            for index in (3, 4):
+                (sensor / f"temp{index}_input").unlink()
+            self.assertIsNone(evo_stats_server.cpu_temperature_c(root))
+
     def test_temperature_valid_decimal(self):
         with tempfile.TemporaryDirectory() as root:
             self.make_sensor(root)
