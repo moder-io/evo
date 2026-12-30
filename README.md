@@ -103,8 +103,11 @@ y los campos de telemetría. Recibe la ruta al archivo de token mediante `-ReadT
 
 La API usa Python 3 y systemd en Debian. Mide CPU, memoria, el sistema de archivos raíz (`/`),
 red y tiempo de actividad. Publica la temperatura cuando encuentra un sensor compatible y
-supervisa `evo-stats.service` para evaluar la salud del agente. Ejecuta desde la raíz del
-repositorio en el servidor:
+supervisa `evo-stats.service` para evaluar la salud del agente. En Intel usa las lecturas
+de paquete o núcleo de `coretemp`. En AMD con `k10temp` prioriza `Tdie` y, si falta,
+usa el mayor valor de `Tccd`. Si solo hay `Tctl`, la temperatura queda sin datos.
+
+Ejecuta desde la raíz del repositorio en el servidor:
 
 ```sh
 getent passwd evo-stats || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin evo-stats
@@ -160,6 +163,22 @@ El código final es 1 si alguna comprobación falla por conexión, autenticació
 y 2 si solo se incumplen límites. `--max-duration-ms` limita la duración de las dos
 consultas juntas. En Server, `--fail-on-critical` devuelve código 2 cuando hay alertas
 críticas activas o no está disponible su recuento.
+
+El resumen incluye `uptime_seconds` en ambos agentes. En Server también muestra
+`temperature_c`, `active_alerts` y `critical_alerts`. Un valor ausente aparece como
+`null`. Para detectar un arranque reciente usa `--min-uptime` en segundos.
+En Server, `--max-temperature` fija un límite en °C y `--require-service evo-stats`
+comprueba que el servicio esté en línea. Estos controles devuelven 2 si falta el dato
+solicitado o se incumple la condición. Con `--fail-fast` la serie termina al primer fallo.
+
+Por ejemplo, para comprobar durante seis muestras que el servidor lleva al menos cinco
+minutos encendido, su servicio está en línea y la CPU no supera los 85 °C, usa
+
+```sh
+python tools/evo_status.py server http://192.168.1.21:8443 --token-file ruta/al/token-de-lectura --summary --count 6 --min-uptime 300 --require-service evo-stats --max-temperature 85 --fail-fast
+```
+
+Para vigilar la latencia y las alertas críticas, usa
 
 ```sh
 python tools/evo_status.py server http://192.168.1.21:8443 --token-file ruta/al/token-de-lectura --summary --count 6 --interval 10 --max-duration-ms 2000 --fail-on-critical
